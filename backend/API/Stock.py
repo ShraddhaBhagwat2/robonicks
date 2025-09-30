@@ -1,0 +1,171 @@
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+from dependencies import get_db
+from dependencies import get_current_user_payload
+import models, Schemas
+
+router = APIRouter(prefix="/stock", tags=["Stock Management"])
+
+
+# 1. Superadmin → Create Stock Item (+ assign to superadmin balance)
+@router.post("/items", response_model=Schemas.StockItemResponse)
+def create_stock_item(
+    item: Schemas.StockItemCreate,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user_payload)
+):
+    if current_user.role != "superadmin":
+        raise HTTPException(status_code=403, detail="Only superadmin can create stock items")
+
+    stock_item = models.StockItem(
+        name=item.name,
+        description=item.description,
+        unit=item.unit,
+        initial_quantity=item.initial_quantity,
+        created_by=current_user.id
+    )
+    db.add(stock_item)
+    db.commit()
+    db.refresh(stock_item)
+
+    # Give initial balance to superadmin
+    balance = models.StockBalance(
+        entity_id=current_user.id,
+        stock_item_id=stock_item.id,
+        quantity=item.initial_quantity
+    )
+    db.add(balance)
+
+    # Log transaction (system credit to superadmin)
+    transaction = models.StockTransaction(
+        stock_item_id=stock_item.id,
+        sender_id=None,  # system
+        receiver_id=current_user.id,
+        quantity=item.initial_quantity
+    )
+    db.add(transaction)
+
+    db.commit()
+
+    return stock_item
+
+
+# 2 & 3. Distribute Stock (superadmin → distributor, distributor → lab)
+@router.post("/distribute")
+def distribute_stock(
+    dist: Schemas.StockDistribute,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user_payload)
+):
+    sender_id = current_user.id
+
+    # Ensure stock item exists
+    stock_item = db.query(models.StockItem).filter(models.StockItem.id == dist.stock_item_id).first()
+    if not stock_item:
+        raise HTTPException(status_code=404, detail="Stock item not found")
+
+    # Deduct from sender balance (except if system)
+    if current_user.role != "superadmin":
+        sender_balance = db.query(models.StockBalance).filter(
+            models.StockBalance.entity_id == sender_id,
+            models.StockBalance.stock_item_id == dist.stock_item_id
+        ).first()
+
+        if not sender_balance or sender_balance.quantity < dist.quantity:
+            raise HTTPException(status_code=400, detail="Not enough stock to distribute")
+
+        sender_balance.quantity -= dist.quantity
+        db.add(sender_balance)
+
+    # Add to receiver balance
+    receiver_balance = db.query(models.StockBalance).filter(
+        models.StockBalance.entity_id == dist.receiver_id,
+        models.StockBalance.stock_item_id == dist.stock_item_id
+    ).first()
+
+    if receiver_balance:
+        receiver_balance.quantity += dist.quantity
+    else:
+        receiver_balance = models.StockBalance(
+            entity_id=dist.receiver_id,
+            stock_item_id=dist.stock_item_id,
+            quantity=dist.quantity
+        )
+    db.add(receiver_balance)
+
+    # Record transaction
+    transaction = models.StockTransaction(
+        stock_item_id=dist.stock_item_id,
+        sender_id=sender_id if current_user.role != "superadmin" else None,
+        receiver_id=dist.receiver_id,
+        quantity=dist.quantity
+    )
+    db.add(transaction)
+
+    db.commit()
+    db.refresh(transaction)
+
+    return {"message": "Stock distributed", "transaction_id": transaction.id}
+
+
+# 4. Lab → Consume Stock (perform tests)
+@router.post("/consume")
+def consume_stock(
+    consume: Schemas.StockConsume,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user_payload)
+):
+    if current_user.role != "lab":
+        raise HTTPException(status_code=403, detail="Only labs can consume stock")
+
+    lab_id = current_user.id
+
+    balance = db.query(models.StockBalance).filter(
+        models.StockBalance.entity_id == lab_id,
+        models.StockBalance.stock_item_id == consume.stock_item_id
+    ).first()
+
+    if not balance or balance.quantity < consume.quantity:
+        raise HTTPException(status_code=400, detail="Not enough stock to consume")
+
+    balance.quantity -= consume.quantity
+    db.add(balance)
+
+    transaction = models.StockTransaction(
+        stock_item_id=consume.stock_item_id,
+        sender_id=lab_id,
+        receiver_id=None,  # consumed
+        quantity=consume.quantity,
+        type="consumption"
+    )
+    db.add(transaction)
+
+    db.commit()
+    db.refresh(transaction)
+
+    return {"message": "Stock consumed", "transaction_id": transaction.id}
+
+
+# 5. Get Stock Balance
+@router.get("/balance/{entity_id}", response_model=list[Schemas.StockBalanceResponse])
+def get_stock_balance(
+    entity_id: int,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user_payload)
+):
+    balances = db.query(models.StockBalance).filter(models.StockBalance.entity_id == entity_id).all()
+    return balances
+
+
+# 6. Get Stock Transactions
+@router.get("/transactions/{entity_id}", response_model=list[Schemas.StockTransactionResponse])
+def get_stock_transactions(
+    entity_id: int,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user_payload)
+):
+    transactions = db.query(models.StockTransaction).filter(
+        (models.StockTransaction.sender_id == entity_id) |
+        (models.StockTransaction.receiver_id == entity_id)
+    ).all()
+    return transactions

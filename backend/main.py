@@ -1,0 +1,24 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from models import Base
+from database import engine
+import uvicorn
+from API import distributor,Auth,Labs,Stock
+from sqlalchemy import text
+
+Base.metadata.create_all(bind=engine)
+
+app = FastAPI()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+app.include_router(distributor.router)
+app.include_router(Auth.router)
+app.include_router(Labs.router)
+app.include_router(Stock.router)
+if __name__=="__main__":
+    uvicorn.run("main:app",host="127.0.0.1",port=8000,reload=True)

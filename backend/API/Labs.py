@@ -1,0 +1,99 @@
+from fastapi import APIRouter,Depends,HTTPException,status
+from sqlalchemy.orm import Session
+import models
+import Schemas
+from dependencies import get_current_user_payload,get_db
+from utils.Auth import hash_password
+router = APIRouter(prefix="/labs",tags=["Labs"])
+
+@router.post("/crt")
+def create_lab(
+    lab:Schemas.LabCreate,
+    db:Session = Depends(get_db),
+    current_user:models.Entity=Depends(get_current_user_payload)
+):
+    if current_user.role!="superadmin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only distributor can create labs"
+        )
+    existing = db.query(models.Entity).filter(models.Entity.email==lab.email).first()
+    if existing:
+        raise HTTPException(
+            status_code=400,
+            detail="Lab with this email already exist"
+        )
+    new_lab = models.Entity(
+        type="lab",
+        role="lab",
+        name=lab.name,
+        email=lab.email,
+        password=hash_password(lab.password),
+        mobile = lab.mobile,
+        address1=lab.address1,
+        address2=lab.address2,
+        address3=lab.address3,
+        address4=lab.address4,
+        pin=lab.pin,
+        code=lab.code
+    )
+    db.add(new_lab)
+    db.commit()
+    db.refresh(new_lab)
+
+    return {"message":"lab created","id":new_lab.id}
+
+@router.put("/upt/{lab_id}")
+def update_lab(
+    lab_id: int,
+    lab: Schemas.LabCreate,
+    db: Session = Depends(get_db),
+    current_user: models.Entity = Depends(get_current_user_payload)
+):
+    if current_user.role != "superadmin":
+        raise HTTPException(status_code=403, detail="Only distributors can update labs")
+
+    db_lab = db.query(models.Entity).filter(
+        models.Entity.id == lab_id,
+        models.Entity.type == "lab",
+        models.Entity.parent_id == current_user.id  # only own labs
+    ).first()
+
+    if not db_lab:
+        raise HTTPException(status_code=404, detail="Lab not found")
+
+    db_lab.name = lab.name
+    db_lab.email = lab.email
+    db_lab.password = hash_password(lab.password)
+    db_lab.mobile = lab.mobile
+    db_lab.address1 = lab.address1
+    db_lab.address2 = lab.address2
+    db_lab.address3 = lab.address3
+    db_lab.address4 = lab.address4
+    db_lab.pin = lab.pin
+    db_lab.code = lab.code
+
+    db.commit()
+    db.refresh(db_lab)
+
+    return {"message": "Lab updated", "id": db_lab.id}
+
+@router.delete("/del/{lab_id}")
+def delete_lab(
+    lab_id:int,
+    db:Session=Depends(get_db),
+    current_user:models.Entity=Depends(get_current_user_payload)
+):
+    if current_user.role!="superadmin":
+        raise HTTPException(status_code=403,detail="Only distributor can delete labs")
+    db_lab = db.query(models.Entity).filter(
+        models.Entity.id == lab_id,
+        models.Entity.type == "lab",
+        models.Entity.parent_id == current_user.id
+    ).first()
+    if not db_lab:
+        raise HTTPException(status_code=404,details="labs not found")
+    db.delete(db_lab)
+    db.commit()
+
+    return {"message":"Lab deleted"}
