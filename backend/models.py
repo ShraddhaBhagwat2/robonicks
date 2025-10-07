@@ -13,16 +13,17 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import relationship
 from database import Base
-
+from sqlalchemy import event
+import enum
+from sqlalchemy import update
 
 class Entity(Base):
     __tablename__ = "entities"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    type = Column(Enum("owner", "lab", "distributor", name="entity_type"), nullable=False, doc="Entity type")
+    type = Column(Enum("owner", "lab", "distributor", name="entity_type"), nullable=False)
     email = Column(String(100), unique=True, nullable=False)
     password = Column(String(255), nullable=False)
-    code = Column(String(15), unique=True, nullable=False, doc="Lab ID / Distributor Code")
     name = Column(String(50), nullable=False)
     mobile = Column(String(12))
     address1 = Column(String(20))
@@ -32,25 +33,60 @@ class Entity(Base):
     pin = Column(String(10))
     role = Column(String(20), nullable=False)
 
-    parent_id = Column(Integer, ForeignKey("entities.id"), doc="Labs → Distributor")
+    parent_id = Column(Integer, ForeignKey("entities.id"))
     parent = relationship("Entity", remote_side=[id], backref="children")
 
-    # simple tracking at entity level
-    stock_packs = Column(Integer, default=0, doc="Current unopened packs")
-    stock_tests = Column(Integer, default=0, doc="Current opened tests")
+    stock_packs = Column(Integer, default=0)
+    stock_tests = Column(Integer, default=0)
 
     created_at = Column(DateTime, server_default=func.current_timestamp())
     updated_at = Column(DateTime, server_default=func.current_timestamp(), onupdate=func.current_timestamp())
 
-    # relationships
     lab_results = relationship("LabResult", back_populates="lab")
     stock_logs = relationship("StockLog", back_populates="entity")
+    distributor = relationship("Distributor", back_populates="dist", uselist=False)  # added
 
+class Distributor(Base):
+    __tablename__ = "distributor"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    username = Column(String(50), nullable=False)  # distributor login/username
+    code = Column(String(15), unique=True, index=True, nullable=True)  # filled after insert
+    dist_id = Column(Integer, ForeignKey("entities.id"), nullable=False)
+
+    dist = relationship("Entity", back_populates="distributor")
+    otps = relationship("Otp", back_populates="distributor")  # added reverse link
+
+
+# Auto-generate distributor code after insert (D0001, D0002…)
+@event.listens_for(Distributor, "after_insert")
+def set_code(mapper, connection, target):
+    new_code = f"D{target.id:04d}"
+    connection.execute(
+        update(Distributor).where(Distributor.id == target.id).values(code=new_code)
+    )
+
+
+class OTPStatus(str, enum.Enum):
+    active = "active"
+    inactive = "inactive"
+
+
+class Otp(Base):
+    __tablename__ = "otps"
+
+    id = Column(Integer, primary_key=True, index=True)
+    dist_id = Column(Integer, ForeignKey("distributor.id"), nullable=False)
+    otp = Column(String, index=True)
+    expires_at = Column(DateTime)
+    status = Column(Enum(OTPStatus), default=OTPStatus.active)
+
+    distributor = relationship("Distributor", back_populates="otps")
 
 class LabResult(Base):
     __tablename__ = "lab_results"
 
-    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    id = Column(Integer, primary_key=True, autoincrement=True)
     date = Column(Date, nullable=False)
     patient_id = Column(String(15), nullable=False, doc="Inline patient ID")
     lab_id = Column(Integer, ForeignKey("entities.id"), nullable=False, doc="Must be type = lab")
@@ -64,7 +100,7 @@ class LabResult(Base):
 class StockLog(Base):
     __tablename__ = "stock_logs"
 
-    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    id = Column(Integer, primary_key=True, autoincrement=True)
     entity_id = Column(Integer, ForeignKey("entities.id"))
     record_type = Column(Enum("transaction", "snapshot", "consumption", name="record_type"), nullable=False)
     transaction_date = Column(Date, server_default=func.current_date())

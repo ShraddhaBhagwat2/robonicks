@@ -7,7 +7,7 @@ from typing import Optional
 # ---------------------------
 
 class DistributorCreate(BaseModel):
-    code: str
+    
     name: str
     email: EmailStr
     password: str
@@ -81,3 +81,22 @@ class StockConsume(BaseModel):
     item_code: str
     tests_used: int
     note: Optional[str] = None
+
+
+class GenerateOtpRequest(BaseModel):
+    name: str
+    code: str
+
+# Response schema for OTP generation
+class GenerateOtpResponse(BaseModel):
+    message: str
+    valid_for: str
+
+# Request schema for OTP verification
+class VerifyOtpRequest(BaseModel):
+    code: str
+    otp: str
+
+# Response schema for OTP verification
+class VerifyOtpResponse(BaseModel):
+    message: str

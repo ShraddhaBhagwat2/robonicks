@@ -14,7 +14,7 @@ def create_superadmin():
 
     superadmin = models.Entity(
         type="owner",          # 👈 now allowed
-        code="OWNER001",       # unique firm code
+               # unique firm code
         name="Firm Owner",
         email=settings.SUPERADMIN_EMAIL,
         password=hash_password(settings.SUPERADMIN_PASSWORD),
