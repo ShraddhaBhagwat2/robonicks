@@ -58,7 +58,7 @@ const DistributorRegistration: React.FC = () => {
     try {
       const token = getAuthToken();
       // You'll need to create this endpoint
-      const response = await axios.get('http://localhost:8000/dis/dist', {
+      const response = await axios.get('https://robonik-project-production.up.railway.app//dis/dist', {
         headers: { Authorization: `Bearer ${token}` }
       });
       setDistributors(response.data);
@@ -88,7 +88,7 @@ const DistributorRegistration: React.FC = () => {
     try {
       const token = getAuthToken();
       // Verify distributor exists and get details
-      const response = await axios.get(`http://localhost:8000/dis/dist/${distributorCode}`, {
+      const response = await axios.get(`https://robonik-project-production.up.railway.app/dis/dist/${distributorCode}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       
@@ -126,7 +126,7 @@ const DistributorRegistration: React.FC = () => {
       if (isEdit && editingDistributor) {
         // Update distributor
         await axios.put(
-          `http://localhost:8000/dis/dist/${editingDistributor.id}`,
+          `https://robonik-project-production.up.railway.app/dis/dist/${editingDistributor.id}`,
           formData,
           {
             headers: { Authorization: `Bearer ${token}` }
@@ -136,7 +136,7 @@ const DistributorRegistration: React.FC = () => {
       } else {
         // Create new distributor
         const response = await axios.post(
-          'http://localhost:8000/dis/dist',
+          'https://robonik-project-production.up.railway.app/dis/dist',
           formData,
           {
             headers: { Authorization: `Bearer ${token}` }
@@ -188,7 +188,7 @@ const DistributorRegistration: React.FC = () => {
 
     try {
       const token = getAuthToken();
-      await axios.delete(`http://localhost:8000/dis/dist/del/${distributorId}`, {
+      await axios.delete(`https://robonik-project-production.up.railway.app/dis/dist/del/${distributorId}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setSuccess('Distributor deleted successfully!');

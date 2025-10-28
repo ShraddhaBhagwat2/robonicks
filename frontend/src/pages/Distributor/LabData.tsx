@@ -1,0 +1,422 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import axios from 'axios';
+
+interface Distributor {
+  id: number;
+  code: string;
+  name: string;
+  email: string;
+  mobile: string;
+  address1: string;
+  address2: string;
+  address3: string;
+  address4: string;
+  pin: string;
+  currentStock?: number;
+}
+
+interface QrCodeData {
+  distributorCode: string;
+  packNumber: number;
+  generatedAt: string;
+  qrContent: string;
+}
+
+const GenerateQrCode: React.FC = () => {
+  const navigate = useNavigate();
+  const [distributorCode, setDistributorCode] = useState('');
+  const [numberOfPacks, setNumberOfPacks] = useState(1);
+  const [selectedDistributor, setSelectedDistributor] = useState<Distributor | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [qrCodes, setQrCodes] = useState<QrCodeData[]>([]);
+  const [generated, setGenerated] = useState(false);
+
+  // Get auth token
+  const getAuthToken = () => {
+    return localStorage.getItem('token');
+  };
+
+  // Fetch distributor details by code
+  const fetchDistributorDetails = async (code: string) => {
+    setIsLoading(true);
+    setError('');
+    setSelectedDistributor(null);
+
+    try {
+      const token = getAuthToken();
+      const response = await axios.get(`https://robonik-project-production.up.railway.app/dis/dist/${code}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      
+      const distributorData = response.data;
+      // Add mock current stock for demo
+      const distributorWithStock = {
+        ...distributorData,
+        currentStock: 12 // Mock data - you can replace with actual API data
+      };
+      
+      setSelectedDistributor(distributorWithStock);
+      setSuccess('Distributor found successfully!');
+    } catch (error: any) {
+      if (error.response?.status === 404) {
+        setError('Distributor not found. Please check the distributor code.');
+      } else {
+        setError('Failed to fetch distributor details. Please try again.');
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleSubmitCode = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!distributorCode.trim()) {
+      setError('Please enter a distributor code');
+      return;
+    }
+    fetchDistributorDetails(distributorCode.toUpperCase());
+  };
+
+  const generateQrCodes = () => {
+    if (!selectedDistributor || numberOfPacks < 1) {
+      setError('Invalid number of packs');
+      return;
+    }
+
+    setIsLoading(true);
+    
+    // Simulate QR generation
+    setTimeout(() => {
+      const newQrCodes: QrCodeData[] = [];
+      for (let i = 1; i <= numberOfPacks; i++) {
+        newQrCodes.push({
+          distributorCode: selectedDistributor.code,
+          packNumber: i,
+          generatedAt: new Date().toISOString(),
+          qrContent: `DIST:${selectedDistributor.code}|PACK:${i}|TIME:${Date.now()}`
+        });
+      }
+      
+      setQrCodes(newQrCodes);
+      setGenerated(true);
+      setSuccess(`Successfully generated ${numberOfPacks} QR code(s)!`);
+      setIsLoading(false);
+    }, 1500);
+  };
+
+  const handlePrint = () => {
+    window.print();
+  };
+
+  const handleReset = () => {
+    setDistributorCode('');
+    setNumberOfPacks(1);
+    setSelectedDistributor(null);
+    setQrCodes([]);
+    setGenerated(false);
+    setError('');
+    setSuccess('');
+  };
+
+  const handleBackToIvd = () => {
+    navigate('/ivd-server');
+  };
+
+  const formatAddress = (distributor: Distributor) => {
+    const addressParts = [
+      distributor.address1,
+      distributor.address2,
+      distributor.address3,
+      distributor.address4
+    ].filter(part => part && part.trim() !== '');
+    
+    return addressParts.join(', ');
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
+      <div className="max-w-6xl mx-auto">
+        {/* Header */}
+        <div className="flex justify-between items-center mb-8">
+          <button
+            onClick={handleBackToIvd}
+            className="flex items-center text-blue-600 hover:text-blue-800 transition duration-200 font-medium bg-white px-4 py-2 rounded-lg shadow-sm hover:shadow-md"
+          >
+            <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+            </svg>
+            Back to IVD Server
+          </button>
+          <div className="text-center">
+            <h1 className="text-4xl font-bold text-gray-900 bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+              QR Code Generator
+            </h1>
+            <p className="text-gray-600 mt-2">Generate QR codes for distributor packs</p>
+          </div>
+          <div className="w-24"></div>
+        </div>
+
+        {/* Main Content */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          {/* Left Column - Input Forms */}
+          <div className="space-y-6">
+            {/* Distributor Code Input */}
+            <div className="bg-white rounded-2xl shadow-lg p-6">
+              <h3 className="text-xl font-bold text-gray-900 mb-4">Enter Distributor Unique Code</h3>
+              
+              <form onSubmit={handleSubmitCode} className="space-y-4">
+                <div>
+                  <label htmlFor="distributorCode" className="block text-sm font-medium text-gray-700 mb-2">
+                    Distributor Code *
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      id="distributorCode"
+                      value={distributorCode}
+                      onChange={(e) => setDistributorCode(e.target.value.toUpperCase())}
+                      required
+                      disabled={isLoading}
+                      className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200 uppercase font-medium disabled:bg-gray-50"
+                      placeholder="Enter distributor code (e.g., D0001)"
+                    />
+                    <div className="absolute inset-y-0 right-0 pr-3 flex items-center">
+                      <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isLoading || !distributorCode.trim()}
+                  className="w-full bg-blue-600 text-white py-3 px-4 rounded-xl hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300 transition duration-200 font-medium shadow-lg disabled:opacity-50"
+                >
+                  {isLoading ? (
+                    <div className="flex items-center justify-center">
+                      <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" fill="none" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      </svg>
+                      Searching...
+                    </div>
+                  ) : (
+                    'Submit'
+                  )}
+                </button>
+              </form>
+
+              {/* Number of Packs Input */}
+              {selectedDistributor && (
+                <div className="mt-6 pt-6 border-t border-gray-200">
+                  <label htmlFor="numberOfPacks" className="block text-sm font-medium text-gray-700 mb-2">
+                    No. of Packs
+                  </label>
+                  <div className="flex items-center space-x-4">
+                    <input
+                      type="number"
+                      id="numberOfPacks"
+                      min="1"
+                      max="50"
+                      value={numberOfPacks}
+                      onChange={(e) => setNumberOfPacks(Math.max(1, parseInt(e.target.value) || 1))}
+                      className="w-24 px-3 py-2 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200 text-center"
+                    />
+                    <span className="text-gray-600">packs</span>
+                  </div>
+                  
+                  <button
+                    onClick={generateQrCodes}
+                    disabled={isLoading}
+                    className="w-full mt-4 bg-green-600 text-white py-3 px-4 rounded-xl hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-300 transition duration-200 font-medium shadow-lg disabled:opacity-50"
+                  >
+                    {isLoading ? (
+                      <div className="flex items-center justify-center">
+                        <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" fill="none" viewBox="0 0 24 24">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        Generating...
+                      </div>
+                    ) : (
+                      'Generate QR Code'
+                    )}
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Distributor Information */}
+            {selectedDistributor && (
+              <div className="bg-white rounded-2xl shadow-lg p-6">
+                <h3 className="text-xl font-bold text-gray-900 mb-4">Distributor Information</h3>
+                
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-600 mb-1">Distributor Name</label>
+                    <p className="text-lg font-semibold text-gray-900">{selectedDistributor.name}</p>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-600 mb-1">Address</label>
+                    <p className="text-gray-900">{formatAddress(selectedDistributor)}</p>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-600 mb-1">Pin</label>
+                    <p className="text-gray-900">{selectedDistributor.pin}</p>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-600 mb-1">Mobile</label>
+                    <p className="text-gray-900">{selectedDistributor.mobile}</p>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-600 mb-1">Email</label>
+                    <p className="text-gray-900">{selectedDistributor.email}</p>
+                  </div>
+
+                  <div className="pt-4 border-t border-gray-200">
+                    <label className="block text-sm font-medium text-gray-600 mb-1">Current Stock</label>
+                    <div className="flex items-center justify-between">
+                      <p className="text-2xl font-bold text-blue-600">{selectedDistributor.currentStock}</p>
+                      <span className="text-gray-500">packs</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Right Column - QR Codes */}
+          <div className="bg-white rounded-2xl shadow-lg p-6">
+            <div className="flex justify-between items-center mb-6">
+              <h3 className="text-xl font-bold text-gray-900">Generated QR Codes</h3>
+              {generated && (
+                <button
+                  onClick={handlePrint}
+                  className="bg-purple-600 text-white px-4 py-2 rounded-xl hover:bg-purple-700 transition duration-200 font-medium flex items-center"
+                >
+                  <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                  </svg>
+                  Print
+                </button>
+              )}
+            </div>
+
+            {error && (
+              <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-xl flex items-center">
+                <svg className="w-5 h-5 text-red-500 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span className="text-red-700">{error}</span>
+              </div>
+            )}
+
+            {success && (
+              <div className="mb-4 p-4 bg-green-50 border border-green-200 rounded-xl flex items-center">
+                <svg className="w-5 h-5 text-green-500 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span className="text-green-700">{success}</span>
+              </div>
+            )}
+
+            {!generated ? (
+              <div className="text-center py-12">
+                <svg className="w-16 h-16 text-gray-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                </svg>
+                <p className="text-gray-500 text-lg">No QR codes generated yet</p>
+                <p className="text-gray-400 mt-2">Enter distributor code and generate QR codes to see them here</p>
+              </div>
+            ) : (
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {qrCodes.map((qrCode) => (
+                    <div key={qrCode.packNumber} className="border-2 border-gray-200 rounded-xl p-4 text-center">
+                      <div className="bg-gray-100 rounded-lg p-4 mb-3 flex items-center justify-center h-48">
+                        {/* QR Code Placeholder - In real app, you would generate actual QR code */}
+                        <div className="text-center">
+                          <div className="bg-white p-4 rounded-lg inline-block border-2 border-dashed border-gray-300">
+                            <div className="text-4xl mb-2">📱</div>
+                            <div className="text-xs text-gray-500 font-mono">
+                              QR Code {qrCode.packNumber}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <h4 className="font-semibold text-gray-900 mb-1">Pack {qrCode.packNumber} QR</h4>
+                      <p className="text-sm text-gray-500">Distributor: {qrCode.distributorCode}</p>
+                      <p className="text-xs text-gray-400 mt-1">
+                        Generated: {new Date(qrCode.generatedAt).toLocaleTimeString()}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
+                  <h4 className="font-semibold text-blue-800 mb-2">QR Code Information</h4>
+                  <div className="text-sm text-blue-700 space-y-1">
+                    <p><strong>Total Packs:</strong> {qrCodes.length}</p>
+                    <p><strong>Distributor:</strong> {selectedDistributor?.name} ({selectedDistributor?.code})</p>
+                    <p><strong>Generated On:</strong> {new Date().toLocaleDateString()}</p>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Action Buttons */}
+        <div className="mt-8 flex justify-center space-x-4">
+          <button
+            onClick={handleReset}
+            className="bg-gray-600 text-white px-6 py-3 rounded-xl hover:bg-gray-700 transition duration-200 font-medium"
+          >
+            Reset
+          </button>
+          <button
+            onClick={handleBackToIvd}
+            className="bg-blue-600 text-white px-6 py-3 rounded-xl hover:bg-blue-700 transition duration-200 font-medium"
+          >
+            Back to IVD Server
+          </button>
+        </div>
+      </div>
+
+      {/* Print Styles */}
+      <style>
+        {`
+          @media print {
+            body * {
+              visibility: hidden;
+            }
+            .bg-white.rounded-2xl.shadow-lg.p-6:last-child,
+            .bg-white.rounded-2xl.shadow-lg.p-6:last-child * {
+              visibility: visible;
+            }
+            .bg-white.rounded-2xl.shadow-lg.p-6:last-child {
+              position: absolute;
+              left: 0;
+              top: 0;
+              width: 100%;
+              box-shadow: none;
+            }
+            button {
+              display: none !important;
+            }
+          }
+        `}
+      </style>
+    </div>
+  );
+};
+
+export default GenerateQrCode;
