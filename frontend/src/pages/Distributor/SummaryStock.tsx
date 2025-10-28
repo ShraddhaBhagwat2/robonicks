@@ -109,7 +109,7 @@ const SummaryStock: React.FC = () => {
   };
 
   const handleBackToIvd = () => {
-    navigate('/ivd-server');
+    navigate('/server');
   };
 
   const formatDate = (dateString: string) => {

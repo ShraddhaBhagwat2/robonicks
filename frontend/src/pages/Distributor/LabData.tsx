@@ -122,7 +122,7 @@ const GenerateQrCode: React.FC = () => {
   };
 
   const handleBackToIvd = () => {
-    navigate('/ivd-server');
+    navigate('/server');
   };
 
   const formatAddress = (distributor: Distributor) => {

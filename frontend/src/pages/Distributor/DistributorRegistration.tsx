@@ -61,7 +61,7 @@ const DistributorRegistration: React.FC = () => {
   const fetchDistributors = async () => {
     try {
       const token = getAuthToken();
-      const response = await axios.get('http://localhost:8000/dis/distributors', {
+      const response = await axios.get('https://robonik-project-production.up.railway.app/dis/distributors', {
         headers: { Authorization: `Bearer ${token}` }
       });
       setDistributors(response.data);
@@ -103,7 +103,7 @@ const DistributorRegistration: React.FC = () => {
     try {
       const token = getAuthToken();
       const response = await axios.get(
-        `http://localhost:8000/dis/dist/${distributorCode}`,
+        `https://robonik-project-production.up.railway.app/dis/dist/${distributorCode}`,
         {
           headers: { Authorization: `Bearer ${token}` }
         }
@@ -150,7 +150,7 @@ const DistributorRegistration: React.FC = () => {
       
       if (isEdit && editingDistributor) {
         await axios.put(
-          `http://localhost:8000/dis/dist/${editingDistributor.code}`,
+          `https://robonik-project-production.up.railway.app/dis/dist/${editingDistributor.code}`,
           formData,
           {
             headers: { Authorization: `Bearer ${token}` }
@@ -159,7 +159,7 @@ const DistributorRegistration: React.FC = () => {
         setSuccess('Distributor updated successfully!');
       } else {
         const response = await axios.post(
-          'http://localhost:8000/dis/dist',
+          'https://robonik-project-production.up.railway.app/dis/dist',
           formData,
           {
             headers: { Authorization: `Bearer ${token}` }
@@ -211,7 +211,7 @@ const DistributorRegistration: React.FC = () => {
 
     try {
       const token = getAuthToken();
-      await axios.delete(`http://localhost:8000/dis/dist/del/${distributorCode}`, {
+      await axios.delete(`https://robonik-project-production.up.railway.app/dis/dist/del/${distributorCode}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setSuccess(`Distributor ${distributorCode} deleted successfully!`);
@@ -250,7 +250,7 @@ const DistributorRegistration: React.FC = () => {
   };
 
   const handleBackToIvd = () => {
-    navigate('/ivd-server');
+    navigate('/server');
   };
 
   return (
