@@ -31,7 +31,7 @@ const LoginPage: React.FC = () => {
       formData.append('password', password);
       
       const response = await axios.post<LoginResponse>(
-        'https://robonik-project-production.up.railway.app//auth/login',
+        'https://robonik-project-production.up.railway.app/auth/login',
         formData,
         {
           headers: {

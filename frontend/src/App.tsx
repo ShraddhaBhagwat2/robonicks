@@ -6,6 +6,8 @@ import DashboardPage from './pages/IVD/Dashboard';
 import ControlPanel from './pages/IVD/Dashboard';
 import IvdServer from './pages/IVD/IvdServer';
 import DistributorRegistration from './pages/Distributor/DistributorRegistration';
+import SummaryStock from './pages/Distributor/SummaryStock';
+import GenerateQrCode from './pages/Distributor/LabData';
 
 function App() {
   return (
@@ -16,6 +18,8 @@ function App() {
           <Route path="/dashboard" element={<ControlPanel />} />
           <Route path="/server" element={<IvdServer/>}/>
           <Route path="/DisReg" element={<DistributorRegistration/>}/>
+          <Route path="/Summary" element={<SummaryStock/>}/>
+          <Route path="/Labdata" element={<GenerateQrCode/>}/>
           <Route path="/" element={<Navigate to="/login" replace />} />
         </Routes>
       </div>
