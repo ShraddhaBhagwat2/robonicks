@@ -8,6 +8,60 @@ from dependencies import get_current_user_payload
 from dependencies import get_db
 
 router = APIRouter(prefix="/dis",tags=["Distributor"])
+@router.post("/dist")
+def create_distributor(
+    distributor: Schemas.DistributorCreate,
+    db: Session = Depends(get_db),
+    current_user: models.Entity = Depends(get_current_user_payload)
+):
+    if current_user.role != "superadmin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only superadmin can create distributors"
+        )
+
+    # Check if email exists
+    existing = db.query(models.Entity).filter(models.Entity.email == distributor.email).first()
+    if existing:
+        raise HTTPException(status_code=400, detail="Distributor with this email already exists")
+
+    # Create Entity
+    new_entity = models.Entity(
+        type="distributor",
+        role="distributor",
+        name=distributor.name,
+        email=distributor.email,
+        password=hash_password(distributor.password),
+        parent_id=current_user.id,
+        mobile=distributor.mobile,
+        address1=distributor.address1,
+        address2=distributor.address2,
+        address3=distributor.address3,
+        address4=distributor.address4,
+        pin=distributor.pin
+    )
+
+    db.add(new_entity)
+    db.commit()
+    db.refresh(new_entity)
+
+    # Create Distributor record (auto-generates code via after_insert)
+    new_distributor = models.Distributor(
+        username=distributor.name,
+        dist_id=new_entity.id
+    )
+    db.add(new_distributor)
+    db.commit()
+    db.refresh(new_distributor)
+
+    return {
+        "message": "Distributor created",
+        "id": new_entity.id,
+        "code": new_distributor.code  # auto-generated D0001, D0002...
+    }
+
+
+
 @router.get("/dist/{distributor_code}")
 def get_distributor_by_code(
     distributor_code: str,
