@@ -2,6 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 
+// API Base URL - Change this once to update all API calls
+const API_BASE_URL = 'https://robonik-project-production.up.railway.app';
+
 // Types
 interface DistributorFormData {
   name: string;
@@ -28,12 +31,18 @@ interface Distributor {
   pin: string;
 }
 
+// Define search type options
+type SearchType = 'code' | 'name' | 'dropdown';
+
 const DistributorRegistration: React.FC = () => {
   const navigate = useNavigate();
   const [showAddForm, setShowAddForm] = useState(false);
-  const [showEditCodePopup, setShowEditCodePopup] = useState(false);
+  const [showEditSearchPopup, setShowEditSearchPopup] = useState(false);
   const [showEditForm, setShowEditForm] = useState(false);
-  const [distributorCode, setDistributorCode] = useState('');
+  const [searchType, setSearchType] = useState<SearchType>('code');
+  const [searchValue, setSearchValue] = useState('');
+  const [searchResults, setSearchResults] = useState<Distributor[]>([]);
+  const [showSearchResults, setShowSearchResults] = useState(false);
   const [formData, setFormData] = useState<DistributorFormData>({
     name: '',
     email: '',
@@ -50,7 +59,9 @@ const DistributorRegistration: React.FC = () => {
   const [success, setSuccess] = useState('');
   const [distributors, setDistributors] = useState<Distributor[]>([]);
   const [editingDistributor, setEditingDistributor] = useState<Distributor | null>(null);
-  const [searchTerm, setSearchTerm] = useState('');
+  const [listSearchTerm, setListSearchTerm] = useState('');
+  const [selectedDistributor, setSelectedDistributor] = useState('');
+  const [showDropdown, setShowDropdown] = useState(false);
 
   // Get auth token
   const getAuthToken = () => {
@@ -61,13 +72,14 @@ const DistributorRegistration: React.FC = () => {
   const fetchDistributors = async () => {
     try {
       const token = getAuthToken();
-      const response = await axios.get('https://robonik-project-production.up.railway.app/dis/distributors', {
+      const response = await axios.get(`${API_BASE_URL}/dis/distributors`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setDistributors(response.data);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error fetching distributors:', error);
-      setError('Failed to load distributors list');
+      const errorMessage = error.response?.data?.detail || 'Failed to load distributors list';
+      showError(errorMessage);
     }
   };
 
@@ -75,12 +87,36 @@ const DistributorRegistration: React.FC = () => {
     fetchDistributors();
   }, []);
 
-  // Filter distributors based on search term
+  // Show error popup at top of screen
+  const showError = (message: string) => {
+    setError(message);
+    // Auto-hide error after 5 seconds
+    setTimeout(() => {
+      setError('');
+    }, 5000);
+  };
+
+  // Show success popup at top of screen
+  const showSuccess = (message: string) => {
+    setSuccess(message);
+    // Auto-hide success after 3 seconds
+    setTimeout(() => {
+      setSuccess('');
+    }, 3000);
+  };
+
+  // Filter distributors based on search term for the list
   const filteredDistributors = distributors.filter(distributor =>
-    distributor.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    distributor.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    distributor.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    distributor.mobile.includes(searchTerm)
+    distributor.code.toLowerCase().includes(listSearchTerm.toLowerCase()) ||
+    distributor.name.toLowerCase().includes(listSearchTerm.toLowerCase()) ||
+    distributor.email.toLowerCase().includes(listSearchTerm.toLowerCase()) ||
+    distributor.mobile.includes(listSearchTerm)
+  );
+
+  // Filter distributors for dropdown search
+  const filteredDropdownDistributors = distributors.filter(distributor =>
+    distributor.code.toLowerCase().includes(selectedDistributor.toLowerCase()) ||
+    distributor.name.toLowerCase().includes(selectedDistributor.toLowerCase())
   );
 
   const handleAddNew = () => {
@@ -90,53 +126,105 @@ const DistributorRegistration: React.FC = () => {
   };
 
   const handleEdit = () => {
-    setShowEditCodePopup(true);
+    setShowEditSearchPopup(true);
     setError('');
     setSuccess('');
+    setSearchValue('');
+    setSelectedDistributor('');
+    setSearchResults([]);
+    setShowSearchResults(false);
   };
 
-  const handleEditCodeSubmit = async (e: React.FormEvent) => {
+  const handleSearchSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    if (searchType === 'dropdown' && !selectedDistributor) {
+      showError('Please select a distributor from the dropdown');
+      return;
+    }
+    
+    if ((searchType === 'code' || searchType === 'name') && !searchValue.trim()) {
+      showError(`Please enter a ${searchType === 'code' ? 'distributor code' : 'distributor name'}`);
+      return;
+    }
+
     setIsLoading(true);
     setError('');
+    setSearchResults([]);
+    setShowSearchResults(false);
 
     try {
       const token = getAuthToken();
-      const response = await axios.get(
-        `https://robonik-project-production.up.railway.app/dis/dist/${distributorCode}`,
-        {
+      let url = '';
+
+      if (searchType === 'code') {
+        url = `${API_BASE_URL}/dis/dist/${searchValue.toUpperCase()}`;
+        const response = await axios.get(url, {
           headers: { Authorization: `Bearer ${token}` }
+        });
+        
+        const distributorData = response.data;
+        setSearchResults([distributorData]);
+        setShowSearchResults(true);
+      } else if (searchType === 'name') {
+        url = `${API_BASE_URL}/dis/dist/name/${encodeURIComponent(searchValue)}`;
+        const response = await axios.get(url, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        
+        setSearchResults(response.data);
+        setShowSearchResults(true);
+      } else if (searchType === 'dropdown') {
+        // Find the selected distributor from the list
+        const selected = distributors.find(d => 
+          d.code === selectedDistributor || d.name === selectedDistributor
+        );
+        if (selected) {
+          setSearchResults([selected]);
+          setShowSearchResults(true);
         }
-      );
-      
-      const distributorData = response.data;
-      setEditingDistributor(distributorData);
-      
-      setFormData({
-        name: distributorData.name,
-        email: distributorData.email,
-        password: '',
-        mobile: distributorData.mobile,
-        address1: distributorData.address1 || '',
-        address2: distributorData.address2 || '',
-        address3: distributorData.address3 || '',
-        address4: distributorData.address4 || '',
-        pin: distributorData.pin || ''
-      });
-      
-      setShowEditCodePopup(false);
-      setShowEditForm(true);
-    } catch (error: any) {
-      if (error.response?.status === 404) {
-        setError('Distributor not found. Please check the distributor code.');
-      } else if (error.response?.status === 403) {
-        setError('You do not have permission to access this distributor.');
-      } else {
-        setError('Failed to fetch distributor details. Please try again.');
       }
+    } catch (error: any) {
+      console.error('Search error:', error);
+      let errorMessage = 'Failed to search distributors. Please try again.';
+      
+      if (error.response) {
+        if (error.response.status === 404) {
+          errorMessage = 'No distributors found. Please check your search criteria.';
+        } else if (error.response.status === 403) {
+          errorMessage = 'You do not have permission to access distributor data.';
+        } else if (error.response.status === 400) {
+          errorMessage = error.response.data.detail || 'Invalid search request.';
+        } else if (error.response.data?.detail) {
+          errorMessage = error.response.data.detail;
+        }
+      } else if (error.request) {
+        errorMessage = 'Network error. Please check your connection and try again.';
+      }
+      
+      showError(errorMessage);
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleSelectDistributor = (distributor: Distributor) => {
+    setEditingDistributor(distributor);
+    setFormData({
+      name: distributor.name,
+      email: distributor.email,
+      password: '',
+      mobile: distributor.mobile,
+      address1: distributor.address1 || '',
+      address2: distributor.address2 || '',
+      address3: distributor.address3 || '',
+      address4: distributor.address4 || '',
+      pin: distributor.pin || ''
+    });
+    setShowEditSearchPopup(false);
+    setShowEditForm(true);
+    setSearchResults([]);
+    setShowSearchResults(false);
   };
 
   const handleFormSubmit = async (e: React.FormEvent, isEdit: boolean) => {
@@ -150,22 +238,22 @@ const DistributorRegistration: React.FC = () => {
       
       if (isEdit && editingDistributor) {
         await axios.put(
-          `https://robonik-project-production.up.railway.app/dis/dist/${editingDistributor.code}`,
+          `${API_BASE_URL}/dis/dist/${editingDistributor.code}`,
           formData,
           {
             headers: { Authorization: `Bearer ${token}` }
           }
         );
-        setSuccess('Distributor updated successfully!');
+        showSuccess('Distributor updated successfully!');
       } else {
         const response = await axios.post(
-          'https://robonik-project-production.up.railway.app/dis/dist',
+          `${API_BASE_URL}/dis/dist`,
           formData,
           {
             headers: { Authorization: `Bearer ${token}` }
           }
         );
-        setSuccess(`Distributor created successfully! Code: ${response.data.code}`);
+        showSuccess(`Distributor created successfully! Code: ${response.data.code}`);
       }
 
       setFormData({
@@ -185,20 +273,31 @@ const DistributorRegistration: React.FC = () => {
         setShowAddForm(false);
         setShowEditForm(false);
         setEditingDistributor(null);
-        setDistributorCode('');
-        setSuccess('');
+        setSearchValue('');
+        setSelectedDistributor('');
       }, 2000);
 
     } catch (error: any) {
-      if (error.response?.status === 400) {
-        setError(error.response.data.detail || 'Validation error');
-      } else if (error.response?.status === 403) {
-        setError('Permission denied. Only superadmin can perform this action.');
-      } else if (error.response?.status === 404) {
-        setError('Distributor not found.');
-      } else {
-        setError('An error occurred. Please try again.');
+      console.error('Form submission error:', error);
+      let errorMessage = 'An error occurred. Please try again.';
+      
+      if (error.response) {
+        if (error.response.status === 400) {
+          errorMessage = error.response.data.detail || 'Validation error. Please check your input.';
+        } else if (error.response.status === 403) {
+          errorMessage = 'Permission denied. Only superadmin can perform this action.';
+        } else if (error.response.status === 404) {
+          errorMessage = 'Distributor not found.';
+        } else if (error.response.status === 409) {
+          errorMessage = error.response.data.detail || 'A distributor with this email already exists.';
+        } else if (error.response.data?.detail) {
+          errorMessage = error.response.data.detail;
+        }
+      } else if (error.request) {
+        errorMessage = 'Network error. Please check your connection and try again.';
       }
+      
+      showError(errorMessage);
     } finally {
       setIsLoading(false);
     }
@@ -211,13 +310,26 @@ const DistributorRegistration: React.FC = () => {
 
     try {
       const token = getAuthToken();
-      await axios.delete(`https://robonik-project-production.up.railway.app/dis/dist/del/${distributorCode}`, {
+      await axios.delete(`${API_BASE_URL}/dis/dist/del/${distributorCode}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      setSuccess(`Distributor ${distributorCode} deleted successfully!`);
+      showSuccess(`Distributor ${distributorCode} deleted successfully!`);
       fetchDistributors();
     } catch (error: any) {
-      setError('Failed to delete distributor.');
+      console.error('Delete error:', error);
+      let errorMessage = 'Failed to delete distributor.';
+      
+      if (error.response) {
+        if (error.response.status === 404) {
+          errorMessage = 'Distributor not found. It may have been already deleted.';
+        } else if (error.response.status === 403) {
+          errorMessage = 'Permission denied. Only superadmin can delete distributors.';
+        } else if (error.response.data?.detail) {
+          errorMessage = error.response.data.detail;
+        }
+      }
+      
+      showError(errorMessage);
     }
   };
 
@@ -231,9 +343,13 @@ const DistributorRegistration: React.FC = () => {
 
   const resetForms = () => {
     setShowAddForm(false);
-    setShowEditCodePopup(false);
+    setShowEditSearchPopup(false);
     setShowEditForm(false);
-    setDistributorCode('');
+    setSearchValue('');
+    setSelectedDistributor('');
+    setSearchResults([]);
+    setShowSearchResults(false);
+    setShowDropdown(false);
     setFormData({
       name: '',
       email: '',
@@ -253,8 +369,53 @@ const DistributorRegistration: React.FC = () => {
     navigate('/server');
   };
 
+  const handleDropdownSelect = (distributor: Distributor) => {
+    setSelectedDistributor(`${distributor.code} - ${distributor.name}`);
+    setShowDropdown(false);
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
+      {/* Top Screen Error Popup */}
+      {error && (
+        <div className="fixed top-4 left-1/2 transform -translate-x-1/2 z-[100] w-full max-w-md">
+          <div className="bg-red-50 border border-red-200 rounded-xl shadow-lg p-4 flex items-center animate-fade-in-down">
+            <svg className="w-5 h-5 text-red-500 mr-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span className="text-red-700 font-medium flex-1">{error}</span>
+            <button
+              onClick={() => setError('')}
+              className="text-red-500 hover:text-red-700 ml-3 flex-shrink-0"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Top Screen Success Popup */}
+      {success && (
+        <div className="fixed top-4 left-1/2 transform -translate-x-1/2 z-[100] w-full max-w-md">
+          <div className="bg-green-50 border border-green-200 rounded-xl shadow-lg p-4 flex items-center animate-fade-in-down">
+            <svg className="w-5 h-5 text-green-500 mr-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span className="text-green-700 font-medium flex-1">{success}</span>
+            <button
+              onClick={() => setSuccess('')}
+              className="text-green-500 hover:text-green-700 ml-3 flex-shrink-0"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="max-w-7xl mx-auto">
         {/* Header */}
         <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-8 gap-4">
@@ -344,61 +505,168 @@ const DistributorRegistration: React.FC = () => {
           </div>
         </div>
 
-        {/* Success/Error Messages */}
-        {success && (
-          <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-xl flex items-center">
-            <svg className="w-5 h-5 text-green-500 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            <span className="text-green-700">{success}</span>
-          </div>
-        )}
-
-        {error && (
-          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl flex items-center">
-            <svg className="w-5 h-5 text-red-500 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            <span className="text-red-700">{error}</span>
-          </div>
-        )}
-
-        {/* Edit Code Popup */}
-        {showEditCodePopup && (
+        {/* Edit Search Popup */}
+        {showEditSearchPopup && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50 backdrop-blur-sm">
-            <div className="bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full transform transition-all duration-300 scale-95 hover:scale-100">
-              <div className="text-center mb-2">
+            <div className="bg-white rounded-2xl shadow-2xl p-8 max-w-2xl w-full transform transition-all duration-300 scale-95 hover:scale-100">
+              <div className="text-center mb-6">
                 <div className="w-16 h-16 bg-gradient-to-r from-green-500 to-green-600 rounded-full flex items-center justify-center mx-auto mb-4">
                   <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                   </svg>
                 </div>
                 <h2 className="text-2xl font-bold text-gray-900">Find Distributor</h2>
-                <p className="text-gray-600 mt-2">Enter distributor code to edit</p>
+                <p className="text-gray-600 mt-2">Search by code, name, or select from dropdown</p>
               </div>
-              <form onSubmit={handleEditCodeSubmit}>
+
+              {/* Search Type Toggle */}
+              <div className="flex mb-6 bg-gray-100 rounded-xl p-1">
+                <button
+                  type="button"
+                  onClick={() => setSearchType('code')}
+                  className={`flex-1 py-3 px-4 rounded-lg font-medium transition duration-200 ${
+                    searchType === 'code'
+                      ? 'bg-white text-green-600 shadow-sm'
+                      : 'text-gray-600 hover:text-gray-900'
+                  }`}
+                >
+                  Search by Code
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSearchType('name')}
+                  className={`flex-1 py-3 px-4 rounded-lg font-medium transition duration-200 ${
+                    searchType === 'name'
+                      ? 'bg-white text-green-600 shadow-sm'
+                      : 'text-gray-600 hover:text-gray-900'
+                  }`}
+                >
+                  Search by Name
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSearchType('dropdown')}
+                  className={`flex-1 py-3 px-4 rounded-lg font-medium transition duration-200 ${
+                    searchType === 'dropdown'
+                      ? 'bg-white text-green-600 shadow-sm'
+                      : 'text-gray-600 hover:text-gray-900'
+                  }`}
+                >
+                  Select from List
+                </button>
+              </div>
+
+              <form onSubmit={handleSearchSubmit}>
                 <div className="mb-6">
-                  <label htmlFor="distributorCode" className="block text-sm font-medium text-gray-700 mb-3">
-                    Distributor Code *
+                  <label htmlFor="searchValue" className="block text-sm font-medium text-gray-700 mb-3">
+                    {searchType === 'code' 
+                      ? 'Distributor Code *' 
+                      : searchType === 'name'
+                      ? 'Distributor Name *'
+                      : 'Select Distributor *'}
                   </label>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      id="distributorCode"
-                      value={distributorCode}
-                      onChange={(e) => setDistributorCode(e.target.value.toUpperCase())}
-                      required
-                      className="w-full px-4 py-4 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition duration-200 uppercase font-medium text-lg"
-                      placeholder="D0001"
-                    />
-                    <div className="absolute inset-y-0 right-0 pr-3 flex items-center">
-                      <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                      </svg>
+                  
+                  {searchType === 'dropdown' ? (
+                    <div className="relative">
+                      <input
+                        type="text"
+                        value={selectedDistributor}
+                        onChange={(e) => {
+                          setSelectedDistributor(e.target.value);
+                          setShowDropdown(true);
+                        }}
+                        onFocus={() => setShowDropdown(true)}
+                        className="w-full px-4 py-4 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition duration-200 font-medium text-lg"
+                        placeholder="Type to search distributors..."
+                      />
+                      <div className="absolute inset-y-0 right-0 pr-3 flex items-center">
+                        <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                        </svg>
+                      </div>
+                      
+                      {showDropdown && filteredDropdownDistributors.length > 0 && (
+                        <div className="absolute z-10 w-full mt-1 bg-white border border-gray-200 rounded-xl shadow-lg max-h-60 overflow-y-auto">
+                          {filteredDropdownDistributors.map((distributor) => (
+                            <div
+                              key={distributor.code}
+                              className="px-4 py-3 hover:bg-green-50 cursor-pointer border-b border-gray-100 last:border-b-0"
+                              onClick={() => handleDropdownSelect(distributor)}
+                            >
+                              <div className="flex justify-between items-center">
+                                <span className="font-medium text-gray-900">{distributor.name}</span>
+                                <span className="text-sm bg-blue-100 text-blue-800 px-2 py-1 rounded-full">
+                                  {distributor.code}
+                                </span>
+                              </div>
+                              <p className="text-sm text-gray-600 mt-1">{distributor.email}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="relative">
+                      <input
+                        type="text"
+                        id="searchValue"
+                        value={searchValue}
+                        onChange={(e) => setSearchValue(searchType === 'code' ? e.target.value.toUpperCase() : e.target.value)}
+                        required
+                        className="w-full px-4 py-4 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition duration-200 font-medium text-lg"
+                        placeholder={searchType === 'code' ? "D0001" : "Enter distributor name"}
+                      />
+                      <div className="absolute inset-y-0 right-0 pr-3 flex items-center">
+                        <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                        </svg>
+                      </div>
+                    </div>
+                  )}
+                  
+                  <p className="text-sm text-gray-500 mt-2">
+                    {searchType === 'code' 
+                      ? "Enter the unique distributor code (e.g., D0001, D0002)"
+                      : searchType === 'name'
+                      ? "Enter full or partial distributor name (case insensitive)"
+                      : "Select a distributor from the dropdown list"}
+                  </p>
+                </div>
+
+                {/* Search Results */}
+                {showSearchResults && (
+                  <div className="mb-6">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-3">
+                      Search Results ({searchResults.length})
+                    </h3>
+                    <div className="space-y-3 max-h-60 overflow-y-auto">
+                      {searchResults.map((distributor) => (
+                        <div
+                          key={distributor.code}
+                          className="bg-gray-50 border border-gray-200 rounded-xl p-4 hover:bg-green-50 hover:border-green-200 transition duration-200 cursor-pointer"
+                          onClick={() => handleSelectDistributor(distributor)}
+                        >
+                          <div className="flex justify-between items-start">
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <span className="font-semibold text-gray-900">{distributor.name}</span>
+                                <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                                  {distributor.code}
+                                </span>
+                              </div>
+                              <p className="text-sm text-gray-600 mt-1">{distributor.email}</p>
+                              <p className="text-sm text-gray-600">{distributor.mobile}</p>
+                            </div>
+                            <svg className="w-5 h-5 text-green-600 mt-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                            </svg>
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
-                  <p className="text-sm text-gray-500 mt-2">Enter the unique distributor code (e.g., D0001, D0002)</p>
-                </div>
+                )}
+
                 <div className="flex space-x-4">
                   <button
                     type="button"
@@ -409,7 +677,11 @@ const DistributorRegistration: React.FC = () => {
                   </button>
                   <button
                     type="submit"
-                    disabled={isLoading || !distributorCode.trim()}
+                    disabled={isLoading || 
+                      (searchType === 'code' && !searchValue.trim()) ||
+                      (searchType === 'name' && !searchValue.trim()) ||
+                      (searchType === 'dropdown' && !selectedDistributor)
+                    }
                     className="flex-1 bg-gradient-to-r from-green-600 to-green-700 text-white py-3 px-4 rounded-xl hover:from-green-700 hover:to-green-800 focus:outline-none focus:ring-2 focus:ring-green-300 transition duration-200 font-medium shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {isLoading ? (
@@ -421,7 +693,7 @@ const DistributorRegistration: React.FC = () => {
                         Searching...
                       </div>
                     ) : (
-                      'Find Distributor'
+                      'Search Distributor'
                     )}
                   </button>
                 </div>
@@ -642,8 +914,8 @@ const DistributorRegistration: React.FC = () => {
                 <input
                   type="text"
                   placeholder="Search distributors..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
+                  value={listSearchTerm}
+                  onChange={(e) => setListSearchTerm(e.target.value)}
                   className="w-full px-4 py-2 pl-10 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200"
                 />
                 <svg className="w-5 h-5 text-gray-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

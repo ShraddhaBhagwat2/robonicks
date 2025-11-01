@@ -232,3 +232,50 @@ def get_all_distributors(
         }
         for dist in distributors
     ]
+
+@router.get("/dist/name/{distributor_code}")
+def get_distributor_by_name(
+    distributor_name:str,
+    db:Session=Depends(get_db),
+    current_user:models.Entity = Depends(get_current_user_payload)
+):
+    if current_user!="superadmin":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,detail="Only superadmin can access distributor data")
+    distributor = db.query(
+        models.Distributor.code,
+        models.Entity.id,
+        models.Entity.name,
+        models.Entity.name,
+        models.Entity.mobile,
+        models.Entity.address1,
+        models.Entity.address2,
+        models.Entity.address3,
+        models.Entity.address4,
+        models.Entity.pin
+    ).join(
+        models.Entity,
+        models.Entity.id == models.Distributor.dist_id
+    ).filter(
+        models.Entity.type == "distributor",
+         models.Entity.name.ilike(f"%{distributor_name}%")
+    ).all()
+    if not distributor:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No distributor is found with that name"
+        ) 
+    return [
+        {
+            "id": dist.id,
+            "code": dist.code,
+            "name": dist.name,
+            "email": dist.email,
+            "mobile": dist.mobile,
+            "address1": dist.address1,
+            "address2": dist.address2,
+            "address3": dist.address3,
+            "address4": dist.address4,
+            "pin": dist.pin
+        }
+        for dist in distributor
+    ]
