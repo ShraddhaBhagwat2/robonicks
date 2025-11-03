@@ -167,7 +167,7 @@ const DistributorRegistration: React.FC = () => {
         setSearchResults([distributorData]);
         setShowSearchResults(true);
       } else if (searchType === 'name') {
-        url = `${API_BASE_URL}/dis/dist/namedsv`;
+        url = `${API_BASE_URL}/dis/dist/name/${searchValue}`;
         const response = await axios.get(url, {
           headers: { Authorization: `Bearer ${token}` }
         });
