@@ -83,6 +83,7 @@ const IvdServer: React.FC = () => {
         break;
       case 'lab-data':
         // Navigate to lab data page
+        navigate('/labdash')
         
         break;
       case 'reagent-sales':

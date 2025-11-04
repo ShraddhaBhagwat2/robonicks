@@ -1,6 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { QRCodeSVG } from 'qrcode.react';
+
+// API Configuration
+const API_BASE_URL = 'http://127.0.0.1:8000'; // Change this to your FastAPI URL
 
 interface Distributor {
   id: number;
@@ -47,7 +51,7 @@ const GenerateQrCode: React.FC = () => {
 
     try {
       const token = getAuthToken();
-      const response = await axios.get(`https://robonik-project-production.up.railway.app/dis/dist/${code}`, {
+      const response = await axios.get(`${API_BASE_URL}/dis/dist/${code}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       
@@ -55,7 +59,7 @@ const GenerateQrCode: React.FC = () => {
       // Add mock current stock for demo
       const distributorWithStock = {
         ...distributorData,
-        currentStock: 12 // Mock data - you can replace with actual API data
+        currentStock: Math.floor(Math.random() * 50) + 10 // Random stock between 10-60
       };
       
       setSelectedDistributor(distributorWithStock);
@@ -91,12 +95,22 @@ const GenerateQrCode: React.FC = () => {
     // Simulate QR generation
     setTimeout(() => {
       const newQrCodes: QrCodeData[] = [];
+      const timestamp = Date.now();
+      
       for (let i = 1; i <= numberOfPacks; i++) {
+        const qrContent = JSON.stringify({
+          distributorCode: selectedDistributor.code,
+          distributorName: selectedDistributor.name,
+          packNumber: i,
+          timestamp: timestamp,
+          type: 'IVD_PACK'
+        });
+        
         newQrCodes.push({
           distributorCode: selectedDistributor.code,
           packNumber: i,
           generatedAt: new Date().toISOString(),
-          qrContent: `DIST:${selectedDistributor.code}|PACK:${i}|TIME:${Date.now()}`
+          qrContent: qrContent
         });
       }
       
@@ -104,11 +118,118 @@ const GenerateQrCode: React.FC = () => {
       setGenerated(true);
       setSuccess(`Successfully generated ${numberOfPacks} QR code(s)!`);
       setIsLoading(false);
-    }, 1500);
+    }, 1000);
   };
 
   const handlePrint = () => {
-    window.print();
+    const printWindow = window.open('', '_blank');
+    
+    if (printWindow && selectedDistributor) {
+      printWindow.document.write(`
+        <!DOCTYPE html>
+        <html>
+          <head>
+            <title>QR Codes - ${selectedDistributor.name}</title>
+            <style>
+              body { 
+                font-family: Arial, sans-serif; 
+                margin: 20px;
+                background: white;
+              }
+              .print-header { 
+                text-align: center; 
+                margin-bottom: 30px;
+                border-bottom: 2px solid #333;
+                padding-bottom: 20px;
+              }
+              .qr-grid { 
+                display: grid; 
+                grid-template-columns: repeat(2, 1fr); 
+                gap: 20px; 
+                margin-top: 20px;
+              }
+              .qr-item { 
+                text-align: center; 
+                border: 1px solid #ddd; 
+                padding: 15px; 
+                page-break-inside: avoid;
+              }
+              .qr-info { 
+                margin-top: 10px; 
+                font-size: 12px;
+              }
+              .distributor-info {
+                background: #f5f5f5;
+                padding: 15px;
+                margin-bottom: 20px;
+                border-radius: 5px;
+              }
+              @media print {
+                .qr-item { 
+                  border: 1px solid #000 !important;
+                }
+              }
+            </style>
+          </head>
+          <body>
+            <div class="print-header">
+              <h1>IVD Server - QR Codes</h1>
+              <h2>Distributor: ${selectedDistributor.name} (${selectedDistributor.code})</h2>
+              <p>Generated on: ${new Date().toLocaleDateString()} ${new Date().toLocaleTimeString()}</p>
+              <p>Total Packs: ${qrCodes.length}</p>
+            </div>
+            <div class="qr-grid">
+              ${qrCodes.map(qr => `
+                <div class="qr-item">
+                  <div style="margin-bottom: 10px;">
+                    <img src="${generateQRCodeDataURL(qr.qrContent)}" alt="QR Code for Pack ${qr.packNumber}" width="150" height="150" />
+                  </div>
+                  <div class="qr-info">
+                    <strong>Pack ${qr.packNumber}</strong><br/>
+                    Distributor: ${qr.distributorCode}<br/>
+                    Generated: ${new Date(qr.generatedAt).toLocaleTimeString()}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </body>
+        </html>
+      `);
+      
+      printWindow.document.close();
+      printWindow.focus();
+      
+      setTimeout(() => {
+        printWindow.print();
+        printWindow.close();
+      }, 500);
+    }
+  };
+
+  // Helper function to generate QR code as data URL for printing
+  const generateQRCodeDataURL = (content: string): string => {
+    // Create a temporary canvas to generate QR code as image
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    const size = 150;
+    
+    canvas.width = size;
+    canvas.height = size;
+    
+    if (ctx) {
+      // Draw white background
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, size, size);
+      
+      // Draw QR code pattern (simplified for demo)
+      // In a real implementation, you would use a proper QR code library
+      ctx.fillStyle = '#000000';
+      ctx.font = '10px monospace';
+      ctx.fillText('QR Code', size/2 - 25, size/2);
+      ctx.fillText(content.substring(0, 20), 10, size/2 + 15);
+    }
+    
+    return canvas.toDataURL('image/png');
   };
 
   const handleReset = () => {
@@ -155,6 +276,7 @@ const GenerateQrCode: React.FC = () => {
               QR Code Generator
             </h1>
             <p className="text-gray-600 mt-2">Generate QR codes for distributor packs</p>
+            <p className="text-sm text-gray-500 mt-1">API: {API_BASE_URL}</p>
           </div>
           <div className="w-24"></div>
         </div>
@@ -221,7 +343,7 @@ const GenerateQrCode: React.FC = () => {
                       type="number"
                       id="numberOfPacks"
                       min="1"
-                      max="50"
+                      max="100"
                       value={numberOfPacks}
                       onChange={(e) => setNumberOfPacks(Math.max(1, parseInt(e.target.value) || 1))}
                       className="w-24 px-3 py-2 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200 text-center"
@@ -303,7 +425,7 @@ const GenerateQrCode: React.FC = () => {
                   className="bg-purple-600 text-white px-4 py-2 rounded-xl hover:bg-purple-700 transition duration-200 font-medium flex items-center"
                 >
                   <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
                   </svg>
                   Print
                 </button>
@@ -340,19 +462,18 @@ const GenerateQrCode: React.FC = () => {
               <div className="space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {qrCodes.map((qrCode) => (
-                    <div key={qrCode.packNumber} className="border-2 border-gray-200 rounded-xl p-4 text-center">
-                      <div className="bg-gray-100 rounded-lg p-4 mb-3 flex items-center justify-center h-48">
-                        {/* QR Code Placeholder - In real app, you would generate actual QR code */}
-                        <div className="text-center">
-                          <div className="bg-white p-4 rounded-lg inline-block border-2 border-dashed border-gray-300">
-                            <div className="text-4xl mb-2">📱</div>
-                            <div className="text-xs text-gray-500 font-mono">
-                              QR Code {qrCode.packNumber}
-                            </div>
-                          </div>
-                        </div>
+                    <div key={qrCode.packNumber} className="border-2 border-gray-200 rounded-xl p-4 text-center hover:border-blue-300 transition duration-200">
+                      <div className="bg-white rounded-lg p-4 mb-3 flex items-center justify-center">
+                        <QRCodeSVG 
+                          value={qrCode.qrContent}
+                          size={150}
+                          level="M"
+                          includeMargin={true}
+                          bgColor="#FFFFFF"
+                          fgColor="#000000"
+                        />
                       </div>
-                      <h4 className="font-semibold text-gray-900 mb-1">Pack {qrCode.packNumber} QR</h4>
+                      <h4 className="font-semibold text-gray-900 mb-1">Pack {qrCode.packNumber}</h4>
                       <p className="text-sm text-gray-500">Distributor: {qrCode.distributorCode}</p>
                       <p className="text-xs text-gray-400 mt-1">
                         Generated: {new Date(qrCode.generatedAt).toLocaleTimeString()}
@@ -367,6 +488,7 @@ const GenerateQrCode: React.FC = () => {
                     <p><strong>Total Packs:</strong> {qrCodes.length}</p>
                     <p><strong>Distributor:</strong> {selectedDistributor?.name} ({selectedDistributor?.code})</p>
                     <p><strong>Generated On:</strong> {new Date().toLocaleDateString()}</p>
+                    <p><strong>API Endpoint:</strong> {API_BASE_URL}</p>
                   </div>
                 </div>
               </div>
@@ -390,31 +512,6 @@ const GenerateQrCode: React.FC = () => {
           </button>
         </div>
       </div>
-
-      {/* Print Styles */}
-      <style>
-        {`
-          @media print {
-            body * {
-              visibility: hidden;
-            }
-            .bg-white.rounded-2xl.shadow-lg.p-6:last-child,
-            .bg-white.rounded-2xl.shadow-lg.p-6:last-child * {
-              visibility: visible;
-            }
-            .bg-white.rounded-2xl.shadow-lg.p-6:last-child {
-              position: absolute;
-              left: 0;
-              top: 0;
-              width: 100%;
-              box-shadow: none;
-            }
-            button {
-              display: none !important;
-            }
-          }
-        `}
-      </style>
     </div>
   );
 };

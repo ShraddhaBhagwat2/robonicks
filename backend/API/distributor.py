@@ -245,11 +245,20 @@ def get_distributor_by_name(
             detail="Only superadmin can access distributor data"
         )
     
+    # Trim the distributor_name to handle leading/trailing spaces
+    search_name = distributor_name.strip()
+    
+    if not search_name:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Distributor name cannot be empty"
+        )
+    
     distributors = db.query(
         models.Distributor.code,
         models.Entity.id,
         models.Entity.name,
-        models.Entity.email,  # Added email field
+        models.Entity.email,
         models.Entity.mobile,
         models.Entity.address1,
         models.Entity.address2,
@@ -261,13 +270,13 @@ def get_distributor_by_name(
         models.Entity.id == models.Distributor.dist_id
     ).filter(
         models.Entity.type == "distributor",
-        models.Entity.name.ilike(f"%{distributor_name}%")
+        models.Entity.name.ilike(f"%{search_name}%")
     ).all()
     
     if not distributors:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="No distributor found with that name"
+            detail=f"No distributor found with name containing '{search_name}'"
         )
     
     return [

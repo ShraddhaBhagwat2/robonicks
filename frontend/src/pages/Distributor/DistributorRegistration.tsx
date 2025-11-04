@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 
 // API Base URL - Change this once to update all API calls
-const API_BASE_URL = 'https://robonik-project-production.up.railway.app';
+const API_BASE_URL = 'http://127.0.0.1:8000';
 
 // Types
 interface DistributorFormData {
@@ -133,6 +133,7 @@ const DistributorRegistration: React.FC = () => {
     setSelectedDistributor('');
     setSearchResults([]);
     setShowSearchResults(false);
+    setShowDropdown(false);
   };
 
   const handleSearchSubmit = async (e: React.FormEvent) => {
@@ -177,7 +178,7 @@ const DistributorRegistration: React.FC = () => {
       } else if (searchType === 'dropdown') {
         // Find the selected distributor from the list
         const selected = distributors.find(d => 
-          d.code === selectedDistributor || d.name === selectedDistributor
+          d.code === selectedDistributor.split(' - ')[0] || d.name === selectedDistributor.split(' - ')[1]
         );
         if (selected) {
           setSearchResults([selected]);
@@ -225,6 +226,36 @@ const DistributorRegistration: React.FC = () => {
     setShowEditForm(true);
     setSearchResults([]);
     setShowSearchResults(false);
+  };
+
+  const handleDropdownSelect = (distributor: Distributor) => {
+    setSelectedDistributor(`${distributor.code} - ${distributor.name}`);
+    setShowDropdown(false);
+    
+    // Auto-search when a distributor is selected from dropdown
+    setSearchType('dropdown');
+    setSearchResults([distributor]);
+    setShowSearchResults(true);
+  };
+
+  const handleDropdownItemClick = (distributor: Distributor) => {
+    setEditingDistributor(distributor);
+    setFormData({
+      name: distributor.name,
+      email: distributor.email,
+      password: '',
+      mobile: distributor.mobile,
+      address1: distributor.address1 || '',
+      address2: distributor.address2 || '',
+      address3: distributor.address3 || '',
+      address4: distributor.address4 || '',
+      pin: distributor.pin || ''
+    });
+    setShowEditSearchPopup(false);
+    setShowEditForm(true);
+    setSearchResults([]);
+    setShowSearchResults(false);
+    setShowDropdown(false);
   };
 
   const handleFormSubmit = async (e: React.FormEvent, isEdit: boolean) => {
@@ -369,11 +400,6 @@ const DistributorRegistration: React.FC = () => {
     navigate('/server');
   };
 
-  const handleDropdownSelect = (distributor: Distributor) => {
-    setSelectedDistributor(`${distributor.code} - ${distributor.name}`);
-    setShowDropdown(false);
-  };
-
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
       {/* Top Screen Error Popup */}
@@ -422,7 +448,7 @@ const DistributorRegistration: React.FC = () => {
           <div className="flex items-center">
             <button
               onClick={handleBackToIvd}
-              className="flex items-center text-blue-600 hover:text-blue-800 transition duration-200 font-medium bg-white px-4 py-2 rounded-lg shadow-sm hover:shadow-md"
+              className="flex items-center text-blue-600 hover:text-blue-800 transition duration-200 font-medium bg-white px-4 py-2 rounded-lg shadow-sm hover:shadow-md border border-blue-200 hover:border-blue-300"
             >
               <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
@@ -441,7 +467,7 @@ const DistributorRegistration: React.FC = () => {
           <div className="flex gap-3">
             <button
               onClick={handleEdit}
-              className="bg-green-600 text-white px-6 py-3 rounded-xl hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-300 transition duration-200 font-medium shadow-lg flex items-center"
+              className="bg-gradient-to-r from-green-600 to-emerald-600 text-white px-6 py-3 rounded-xl hover:from-green-700 hover:to-emerald-700 focus:outline-none focus:ring-2 focus:ring-green-300 transition duration-200 font-medium shadow-lg flex items-center transform hover:scale-105"
             >
               <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
@@ -450,7 +476,7 @@ const DistributorRegistration: React.FC = () => {
             </button>
             <button
               onClick={handleAddNew}
-              className="bg-blue-600 text-white px-6 py-3 rounded-xl hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300 transition duration-200 font-medium shadow-lg flex items-center"
+              className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-6 py-3 rounded-xl hover:from-blue-700 hover:to-indigo-700 focus:outline-none focus:ring-2 focus:ring-blue-300 transition duration-200 font-medium shadow-lg flex items-center transform hover:scale-105"
             >
               <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -462,9 +488,9 @@ const DistributorRegistration: React.FC = () => {
 
         {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-blue-500">
+          <div className="bg-white rounded-2xl shadow-lg p-6 border-l-4 border-blue-500 transform hover:scale-105 transition duration-200">
             <div className="flex items-center">
-              <div className="bg-blue-100 p-3 rounded-lg">
+              <div className="bg-blue-100 p-3 rounded-xl">
                 <svg className="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
                 </svg>
@@ -476,9 +502,9 @@ const DistributorRegistration: React.FC = () => {
             </div>
           </div>
 
-          <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-green-500">
+          <div className="bg-white rounded-2xl shadow-lg p-6 border-l-4 border-green-500 transform hover:scale-105 transition duration-200">
             <div className="flex items-center">
-              <div className="bg-green-100 p-3 rounded-lg">
+              <div className="bg-green-100 p-3 rounded-xl">
                 <svg className="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
@@ -490,9 +516,9 @@ const DistributorRegistration: React.FC = () => {
             </div>
           </div>
 
-          <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-purple-500">
+          <div className="bg-white rounded-2xl shadow-lg p-6 border-l-4 border-purple-500 transform hover:scale-105 transition duration-200">
             <div className="flex items-center">
-              <div className="bg-purple-100 p-3 rounded-lg">
+              <div className="bg-purple-100 p-3 rounded-xl">
                 <svg className="w-6 h-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
@@ -510,7 +536,7 @@ const DistributorRegistration: React.FC = () => {
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50 backdrop-blur-sm">
             <div className="bg-white rounded-2xl shadow-2xl p-8 max-w-2xl w-full transform transition-all duration-300 scale-95 hover:scale-100">
               <div className="text-center mb-6">
-                <div className="w-16 h-16 bg-gradient-to-r from-green-500 to-green-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                <div className="w-16 h-16 bg-gradient-to-r from-green-500 to-green-600 rounded-full flex items-center justify-center mx-auto mb-4 shadow-lg">
                   <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                   </svg>
@@ -526,7 +552,7 @@ const DistributorRegistration: React.FC = () => {
                   onClick={() => setSearchType('code')}
                   className={`flex-1 py-3 px-4 rounded-lg font-medium transition duration-200 ${
                     searchType === 'code'
-                      ? 'bg-white text-green-600 shadow-sm'
+                      ? 'bg-white text-green-600 shadow-sm border border-green-200'
                       : 'text-gray-600 hover:text-gray-900'
                   }`}
                 >
@@ -537,7 +563,7 @@ const DistributorRegistration: React.FC = () => {
                   onClick={() => setSearchType('name')}
                   className={`flex-1 py-3 px-4 rounded-lg font-medium transition duration-200 ${
                     searchType === 'name'
-                      ? 'bg-white text-green-600 shadow-sm'
+                      ? 'bg-white text-green-600 shadow-sm border border-green-200'
                       : 'text-gray-600 hover:text-gray-900'
                   }`}
                 >
@@ -548,7 +574,7 @@ const DistributorRegistration: React.FC = () => {
                   onClick={() => setSearchType('dropdown')}
                   className={`flex-1 py-3 px-4 rounded-lg font-medium transition duration-200 ${
                     searchType === 'dropdown'
-                      ? 'bg-white text-green-600 shadow-sm'
+                      ? 'bg-white text-green-600 shadow-sm border border-green-200'
                       : 'text-gray-600 hover:text-gray-900'
                   }`}
                 >
@@ -590,16 +616,20 @@ const DistributorRegistration: React.FC = () => {
                           {filteredDropdownDistributors.map((distributor) => (
                             <div
                               key={distributor.code}
-                              className="px-4 py-3 hover:bg-green-50 cursor-pointer border-b border-gray-100 last:border-b-0"
-                              onClick={() => handleDropdownSelect(distributor)}
+                              className="px-4 py-3 hover:bg-green-50 cursor-pointer border-b border-gray-100 last:border-b-0 transition duration-150"
+                              onClick={() => {
+                                handleDropdownSelect(distributor);
+                                handleDropdownItemClick(distributor);
+                              }}
                             >
                               <div className="flex justify-between items-center">
                                 <span className="font-medium text-gray-900">{distributor.name}</span>
-                                <span className="text-sm bg-blue-100 text-blue-800 px-2 py-1 rounded-full">
+                                <span className="text-sm bg-gradient-to-r from-blue-500 to-blue-600 text-white px-2 py-1 rounded-full">
                                   {distributor.code}
                                 </span>
                               </div>
                               <p className="text-sm text-gray-600 mt-1">{distributor.email}</p>
+                              <p className="text-xs text-gray-500 mt-1">{distributor.mobile}</p>
                             </div>
                           ))}
                         </div>
@@ -643,19 +673,22 @@ const DistributorRegistration: React.FC = () => {
                       {searchResults.map((distributor) => (
                         <div
                           key={distributor.code}
-                          className="bg-gray-50 border border-gray-200 rounded-xl p-4 hover:bg-green-50 hover:border-green-200 transition duration-200 cursor-pointer"
+                          className="bg-gradient-to-r from-gray-50 to-green-50 border border-green-200 rounded-xl p-4 hover:from-green-50 hover:to-emerald-50 hover:border-green-300 transition duration-200 cursor-pointer transform hover:scale-105"
                           onClick={() => handleSelectDistributor(distributor)}
                         >
                           <div className="flex justify-between items-start">
                             <div>
                               <div className="flex items-center gap-2">
                                 <span className="font-semibold text-gray-900">{distributor.name}</span>
-                                <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                                <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-gradient-to-r from-blue-500 to-blue-600 text-white">
                                   {distributor.code}
                                 </span>
                               </div>
                               <p className="text-sm text-gray-600 mt-1">{distributor.email}</p>
                               <p className="text-sm text-gray-600">{distributor.mobile}</p>
+                              <p className="text-xs text-gray-500 mt-1">
+                                {distributor.address1}, {distributor.pin}
+                              </p>
                             </div>
                             <svg className="w-5 h-5 text-green-600 mt-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
@@ -671,7 +704,7 @@ const DistributorRegistration: React.FC = () => {
                   <button
                     type="button"
                     onClick={resetForms}
-                    className="flex-1 bg-gray-500 text-white py-3 px-4 rounded-xl hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-gray-300 transition duration-200 font-medium shadow-lg"
+                    className="flex-1 bg-gradient-to-r from-gray-500 to-gray-600 text-white py-3 px-4 rounded-xl hover:from-gray-600 hover:to-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-300 transition duration-200 font-medium shadow-lg transform hover:scale-105"
                   >
                     Cancel
                   </button>
@@ -682,7 +715,7 @@ const DistributorRegistration: React.FC = () => {
                       (searchType === 'name' && !searchValue.trim()) ||
                       (searchType === 'dropdown' && !selectedDistributor)
                     }
-                    className="flex-1 bg-gradient-to-r from-green-600 to-green-700 text-white py-3 px-4 rounded-xl hover:from-green-700 hover:to-green-800 focus:outline-none focus:ring-2 focus:ring-green-300 transition duration-200 font-medium shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="flex-1 bg-gradient-to-r from-green-600 to-emerald-600 text-white py-3 px-4 rounded-xl hover:from-green-700 hover:to-emerald-700 focus:outline-none focus:ring-2 focus:ring-green-300 transition duration-200 font-medium shadow-lg disabled:opacity-50 disabled:cursor-not-allowed transform hover:scale-105 disabled:hover:scale-100"
                   >
                     {isLoading ? (
                       <div className="flex items-center justify-center">
@@ -717,7 +750,7 @@ const DistributorRegistration: React.FC = () => {
                 </div>
                 <button
                   onClick={resetForms}
-                  className="text-gray-400 hover:text-gray-600 transition duration-200"
+                  className="text-gray-400 hover:text-gray-600 transition duration-200 p-2 hover:bg-gray-100 rounded-lg"
                 >
                   <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -875,14 +908,14 @@ const DistributorRegistration: React.FC = () => {
                   <button
                     type="button"
                     onClick={resetForms}
-                    className="flex-1 bg-gray-500 text-white py-4 px-6 rounded-xl hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-gray-300 transition duration-200 font-medium shadow-lg"
+                    className="flex-1 bg-gradient-to-r from-gray-500 to-gray-600 text-white py-4 px-6 rounded-xl hover:from-gray-600 hover:to-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-300 transition duration-200 font-medium shadow-lg transform hover:scale-105"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={isLoading}
-                    className="flex-1 bg-gradient-to-r from-blue-600 to-blue-700 text-white py-4 px-6 rounded-xl hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-300 transition duration-200 font-medium shadow-lg disabled:opacity-50"
+                    className="flex-1 bg-gradient-to-r from-blue-600 to-indigo-600 text-white py-4 px-6 rounded-xl hover:from-blue-700 hover:to-indigo-700 focus:outline-none focus:ring-2 focus:ring-blue-300 transition duration-200 font-medium shadow-lg disabled:opacity-50 transform hover:scale-105 disabled:hover:scale-100"
                   >
                     {isLoading ? (
                       <div className="flex items-center justify-center">
@@ -934,7 +967,7 @@ const DistributorRegistration: React.FC = () => {
               <p className="text-gray-400 mt-2">Get started by adding your first distributor</p>
               <button
                 onClick={handleAddNew}
-                className="mt-4 bg-blue-600 text-white px-6 py-2 rounded-xl hover:bg-blue-700 transition duration-200 font-medium"
+                className="mt-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-6 py-2 rounded-xl hover:from-blue-700 hover:to-indigo-700 transition duration-200 font-medium transform hover:scale-105"
               >
                 Add New Distributor
               </button>
@@ -942,7 +975,7 @@ const DistributorRegistration: React.FC = () => {
           ) : (
             <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50">
+                <thead className="bg-gradient-to-r from-gray-50 to-blue-50">
                   <tr>
                     <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Code</th>
                     <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Name</th>
@@ -954,9 +987,9 @@ const DistributorRegistration: React.FC = () => {
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
                   {filteredDistributors.map((distributor) => (
-                    <tr key={distributor.code} className="hover:bg-gray-50 transition duration-150">
+                    <tr key={distributor.code} className="hover:bg-gradient-to-r hover:from-blue-50 hover:to-indigo-50 transition duration-150">
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-blue-100 text-blue-800">
+                        <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-gradient-to-r from-blue-500 to-blue-600 text-white">
                           {distributor.code}
                         </span>
                       </td>
@@ -977,7 +1010,7 @@ const DistributorRegistration: React.FC = () => {
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                         <button
                           onClick={() => handleDeleteDistributor(distributor.code, distributor.name)}
-                          className="text-red-600 hover:text-red-900 bg-red-50 hover:bg-red-100 px-3 py-1 rounded-lg transition duration-200"
+                          className="bg-gradient-to-r from-red-500 to-red-600 text-white hover:from-red-600 hover:to-red-700 px-4 py-2 rounded-lg transition duration-200 transform hover:scale-105"
                         >
                           Delete
                         </button>
