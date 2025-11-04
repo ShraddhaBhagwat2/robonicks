@@ -4,7 +4,7 @@ import axios from 'axios';
 import { QRCodeSVG } from 'qrcode.react';
 
 // API Configuration
-const API_BASE_URL = 'http://127.0.0.1:8000'; // Change this to your FastAPI URL
+const API_BASE_URL = 'https://robonik-project-production.up.railway.app'; // Change this to your FastAPI URL
 
 interface Distributor {
   id: number;

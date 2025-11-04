@@ -37,7 +37,7 @@ const SummaryStock: React.FC = () => {
   const fetchDistributors = async () => {
     try {
       const token = getAuthToken();
-      const response = await axios.get('http://127.0.0.1:8000/dis/distributors', {
+      const response = await axios.get('https://robonik-project-production.up.railway.app/dis/distributors', {
         headers: { Authorization: `Bearer ${token}` }
       });
       setDistributors(response.data);
@@ -55,7 +55,7 @@ const SummaryStock: React.FC = () => {
     try {
       const token = getAuthToken();
       // This endpoint should return stock summary for the distributor
-      const response = await axios.get(`http://127.0.0.1:8000/dis/stock-summary/${distributorCode}`, {
+      const response = await axios.get(`https://robonik-project-production.up.railway.app/dis/stock-summary/${distributorCode}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setStockSummary(response.data);
