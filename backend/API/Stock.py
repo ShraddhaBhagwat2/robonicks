@@ -126,7 +126,7 @@ def distribute_stock(
                 "generated_on":datetime.now().strftime("%d/%m/%Y")
             }
 
-            label_entry = models.StockLog(
+            label_entry = models.StockLabel(
                 transaction_id = transaction.id,
                 distributor_name = label_info["distributor_name"],
                 distributor_code = label_info["distributor_code"],
@@ -300,7 +300,7 @@ def generate_qr_codes(
             })
 
         # Create stock label record in database
-        stock_label = models.StockLog(
+        stock_label = models.StockLabel(
             distributor_code=request.distributor_code,
             distributor_name=request.distributor_name,
             total_packs=request.total_packs,
@@ -335,7 +335,7 @@ def generate_qr_codes(
 
 @router.get("/label/{transaction_id}")
 def get_label(transaction_id: int, db: Session = Depends(get_db)):
-    label = db.query(models.StockLog).filter(models.StockLog.transaction_id == transaction_id).first()
+    label = db.query(models.StockLabel).filter(models.StockLabel.transaction_id == transaction_id).first()
     if not label:
         raise HTTPException(status_code=404, detail="Label not found")
 
@@ -355,7 +355,7 @@ def get_label(transaction_id: int, db: Session = Depends(get_db)):
 
 @router.get("/qr/{label_id}")
 def get_qr(label_id: int, db: Session = Depends(get_db)):
-    label = db.query(models.StockLog).filter(models.StockLog.id == label_id).first()
+    label = db.query(models.StockLabel).filter(models.StockLabel.id == label_id).first()
     if not label:
         raise HTTPException(status_code=404, detail="Label not found")
 

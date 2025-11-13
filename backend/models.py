@@ -166,3 +166,18 @@ class StockTransaction(Base):
     stock_item = relationship("StockItem")
     sender = relationship("Entity", foreign_keys=[sender_id])
     receiver = relationship("Entity", foreign_keys=[receiver_id])
+
+
+class StockLabel(Base):
+    __tablename__ = "stock_labels"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    transaction_id = Column(Integer, ForeignKey("stock_transactions.id"), nullable=True)
+    distributor_code = Column(String(15), ForeignKey("distributor.code"))
+    distributor_name = Column(String(100), nullable=False)
+    total_packs = Column(Integer, nullable=False)
+    generated_on = Column(DateTime, default=datetime.utcnow)
+    qr_filename = Column(String(255))
+
+    transaction = relationship("StockTransaction")
+    distributor_rel = relationship("Distributor", foreign_keys=[distributor_code])
