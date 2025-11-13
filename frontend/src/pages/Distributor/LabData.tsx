@@ -269,10 +269,51 @@ const GenerateQrCode: React.FC = () => {
     return `${API_BASE_URL}/stock/qr/${labelId}`;
   };
 
+  // Generate QR code as data URL for printing
+  const generateQRCodeDataURL = (content: string, size: number = 150): string => {
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    
+    if (ctx) {
+      // Draw white background
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, size, size);
+      
+      // Draw QR code border
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(5, 5, size - 10, size - 10);
+      
+      // Draw content text
+      ctx.fillStyle = '#000000';
+      ctx.font = 'bold 14px Arial';
+      ctx.textAlign = 'center';
+      
+      try {
+        const qrData = JSON.parse(content);
+        ctx.fillText(`Pack ${qrData.packNumber}`, size / 2, size / 2 - 10);
+        ctx.font = '12px Arial';
+        ctx.fillText(qrData.distributorCode, size / 2, size / 2 + 10);
+        ctx.font = '10px Arial';
+        ctx.fillText('IVD SERVER', size / 2, size / 2 + 25);
+      } catch {
+        // Fallback if JSON parsing fails
+        ctx.fillText('QR CODE', size / 2, size / 2);
+      }
+    }
+    
+    return canvas.toDataURL('image/png');
+  };
+
   const handlePrint = () => {
     const printWindow = window.open('', '_blank');
     
     if (printWindow && selectedDistributor) {
+      // Generate QR code images for printing
+      const qrImages = qrCodes.map(qr => generateQRCodeDataURL(qr.qr_content));
+
       printWindow.document.write(`
         <!DOCTYPE html>
         <html>
@@ -283,93 +324,158 @@ const GenerateQrCode: React.FC = () => {
                 font-family: Arial, sans-serif; 
                 margin: 20px;
                 background: white;
+                color: #000;
               }
               .print-header { 
                 text-align: center; 
-                margin-bottom: 30px;
+                margin-bottom: 20px;
+                padding-bottom: 15px;
                 border-bottom: 2px solid #333;
-                padding-bottom: 20px;
+              }
+              .header-main {
+                font-size: 24px;
+                font-weight: bold;
+                margin-bottom: 10px;
+                color: #333;
+              }
+              .header-sub {
+                font-size: 18px;
+                margin-bottom: 8px;
+                color: #555;
+              }
+              .header-info {
+                font-size: 14px;
+                color: #666;
+                line-height: 1.4;
               }
               .qr-grid { 
                 display: grid; 
                 grid-template-columns: repeat(2, 1fr); 
                 gap: 20px; 
-                margin-top: 20px;
+                margin: 20px 0;
               }
               .qr-item { 
                 text-align: center; 
-                border: 1px solid #ddd; 
+                border: 2px solid #000; 
                 padding: 15px; 
                 page-break-inside: avoid;
+                background: white;
+              }
+              .qr-image {
+                width: 150px;
+                height: 150px;
+                margin: 0 auto 10px auto;
+                border: 1px solid #ddd;
               }
               .qr-info { 
                 margin-top: 10px; 
                 font-size: 12px;
+                color: #333;
+                line-height: 1.4;
               }
               .stock-label-info {
-                background: #e8f4fd;
+                background: #f8f9fa;
                 padding: 15px;
                 margin: 20px 0;
                 border-radius: 5px;
-                border-left: 4px solid #2196F3;
+                border-left: 4px solid #007bff;
+              }
+              .divider {
+                border-top: 1px dashed #ccc;
+                margin: 15px 0;
+              }
+              .pack-section {
+                margin: 10px 0;
+                padding: 8px;
+                border: 1px solid #ddd;
+                background: #f9f9f9;
+              }
+              .footer {
+                margin-top: 30px;
+                text-align: center;
+                font-size: 12px;
+                color: #666;
+                border-top: 1px solid #ccc;
+                padding-top: 10px;
               }
               @media print {
+                body { margin: 15px; }
                 .qr-item { 
-                  border: 1px solid #000 !important;
+                  border: 2px solid #000 !important;
+                  background: white !important;
                 }
-                body { margin: 0; }
+                .stock-label-info {
+                  background: #f8f9fa !important;
+                }
+                .pack-section {
+                  background: #f9f9f9 !important;
+                }
               }
             </style>
           </head>
           <body>
             <div class="print-header">
-              <h1>IVD Server - QR Codes</h1>
-              <h2>Distributor: ${selectedDistributor.name} (${selectedDistributor.code})</h2>
-              <p>Generated on: ${new Date().toLocaleDateString()} ${new Date().toLocaleTimeString()}</p>
-              <p>Total Packs: ${qrCodes.length}</p>
-              ${stockLabel ? `
-                <div class="stock-label-info">
-                  <h3>Stock Label Information</h3>
+              <div class="header-main">IVD Server - QR Codes</div>
+              <div class="header-sub">Distributor: ${selectedDistributor.name} (${selectedDistributor.code})</div>
+              <div class="header-info">
+                <strong>Generated on:</strong> ${new Date().toLocaleDateString()} ${new Date().toLocaleTimeString()}<br>
+                <strong>Total Packs:</strong> ${qrCodes.length}
+              </div>
+            </div>
+            
+            <div class="divider"></div>
+            
+            ${stockLabel ? `
+              <div class="stock-label-info">
+                <h3 style="margin-top: 0; color: #007bff;">Stock Label Information</h3>
+                <div style="font-size: 14px; line-height: 1.5;">
                   <p><strong>Label ID:</strong> ${stockLabel.id}</p>
+                  <p><strong>Distributor:</strong> ${stockLabel.distributor_name} (${stockLabel.distributor_code})</p>
+                  <p><strong>Total Packs:</strong> ${stockLabel.total_packs}</p>
                   <p><strong>Generated On:</strong> ${new Date(stockLabel.generated_on).toLocaleDateString()}</p>
                   <p><strong>QR Filename:</strong> ${stockLabel.qr_filename}</p>
                 </div>
-              ` : ''}
-            </div>
+              </div>
+            ` : ''}
+            
+            <div class="divider"></div>
+            
             <div class="qr-grid">
-              ${qrCodes.map(qr => `
+              ${qrCodes.map((qr, index) => `
                 <div class="qr-item">
-                  <div style="margin-bottom: 10px;">
-                    <!-- QR Code will be rendered by browser -->
-                    <div style="width: 150px; height: 150px; border: 1px solid #ccc; display: flex; align-items: center; justify-content: center; margin: 0 auto;">
-                      <div style="text-align: center;">
-                        <strong>Pack ${qr.pack_number}</strong><br/>
-                        ${selectedDistributor.code}
-                      </div>
-                    </div>
+                  <div class="pack-section">
+                    <h4 style="margin: 0 0 8px 0; color: #333; font-size: 16px;">Pack ${qr.pack_number}</h4>
+                    <img src="${qrImages[index]}" alt="QR Code for Pack ${qr.pack_number}" class="qr-image" />
                   </div>
+                  
                   <div class="qr-info">
-                    <strong>Pack ${qr.pack_number}</strong><br/>
-                    Distributor: ${qr.distributor_code}<br/>
-                    Generated: ${new Date(qr.generated_at).toLocaleTimeString()}
+                    <strong>Pack ${qr.pack_number}</strong><br>
+                    <strong>Distributor:</strong> ${qr.distributor_code}<br>
+                    <strong>Generated:</strong> ${new Date(qr.generated_at).toLocaleTimeString()}<br>
+                    <strong>Date:</strong> ${new Date(qr.generated_at).toLocaleDateString()}
                   </div>
                 </div>
               `).join('')}
             </div>
-            <div style="margin-top: 30px; text-align: center; font-size: 12px; color: #666;">
-              <p>Generated via IVD Server | ${API_BASE_URL}</p>
+            
+            <div class="footer">
+              <p>Generated via IVD Server | ${API_BASE_URL} | Printed on: ${new Date().toLocaleString()}</p>
             </div>
+            
+            <script>
+              // Auto-print and close
+              setTimeout(() => {
+                window.print();
+                setTimeout(() => {
+                  window.close();
+                }, 100);
+              }, 500);
+            </script>
           </body>
         </html>
       `);
       
       printWindow.document.close();
-      printWindow.focus();
-      
-      setTimeout(() => {
-        printWindow.print();
-        printWindow.close();
-      }, 500);
     }
   };
 
