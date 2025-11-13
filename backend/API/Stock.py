@@ -249,72 +249,62 @@ def generate_qr_codes(
     db: Session = Depends(get_db),
     current_user: models.Entity = Depends(get_current_user_payload)
 ):
-    """
-    Generate and store QR codes for distributor packs
-    """
     if current_user.role != "superadmin":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only superadmin can generate QR codes"
-        )
+        raise HTTPException(status_code=403, detail="Only superadmin can generate QR codes")
 
     try:
-        # Generate unique filename for this batch
         batch_id = str(uuid.uuid4())[:8]
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        qr_filename = f"qr_{request.distributor_code}_{timestamp}_{batch_id}.png"
-        qr_path = os.path.join(QR_DIR, qr_filename)
 
-        # Create a combined QR code image with all packs (or individual ones)
         qr_codes_data = []
-        
+
+        # Create stock label entry
+        stock_label = models.StockLabel(
+            distributor_code=request.distributor_code,
+            distributor_name=request.distributor_name,
+            total_packs=request.total_packs,
+            generated_on=datetime.now(),
+            qr_filename=f"batch_{batch_id}.png",  # not used for packs anymore
+            transaction_id=int(batch_id, 16)
+        )
+        db.add(stock_label)
+        db.commit()
+        db.refresh(stock_label)
+
+        # Generate QR for each pack
         for pack in request.packs:
-            # Create QR content
-            qr_content = json.dumps({
+            qr_content = {
                 "distributorCode": pack.distributor_code,
                 "distributorName": pack.distributor_name,
                 "packNumber": pack.pack_number,
                 "timestamp": pack.timestamp,
                 "type": pack.type,
                 "batchId": batch_id
-            })
-            
-            # Generate QR code
-            qr = qrcode.QRCode(
-                version=1,
-                error_correction=qrcode.constants.ERROR_CORRECT_L,
-                box_size=10,
-                border=4,
-            )
-            qr.add_data(qr_content)
+            }
+            qr_json_str = json.dumps(qr_content)
+
+            # UNIQUE FILENAME PER PACK
+            filename = f"{request.distributor_code}_pack{pack.pack_number}_{timestamp}.png"
+            file_path = os.path.join(QR_DIR, filename)
+
+            # Generate QR image
+            qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_L)
+            qr.add_data(qr_json_str)
             qr.make(fit=True)
-            
-            qr_img = qr.make_image(fill_color="black", back_color="white")
-            qr_img.save(qr_path)  # Save individual QR code
-            
+            img = qr.make_image(fill_color="black", back_color="white")
+            img.save(file_path)
+
+            # Return JSON + filename
             qr_codes_data.append({
                 "pack_number": pack.pack_number,
                 "distributor_code": pack.distributor_code,
-                "qr_content": qr_content,
+                "qr_content": qr_json_str,
+                "qr_image": filename,
                 "generated_at": datetime.now().isoformat()
             })
 
-        # Create stock label record in database
-        stock_label = models.StockLabel(
-            distributor_code=request.distributor_code,
-            distributor_name=request.distributor_name,
-            total_packs=request.total_packs,
-            generated_on=datetime.now(),
-            qr_filename=qr_filename,
-            transaction_id=int(batch_id, 16)  # Convert to integer for transaction ID
-        )
-        
-        db.add(stock_label)
-        db.commit()
-        db.refresh(stock_label)
-
         return {
-            "message": f"Successfully generated {request.total_packs} QR code(s)",
+            "message": "QR codes generated",
             "stock_label": {
                 "id": stock_label.id,
                 "distributor_code": stock_label.distributor_code,
@@ -328,10 +318,8 @@ def generate_qr_codes(
 
     except Exception as e:
         db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to generate QR codes: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail=str(e))
+
 
 @router.get("/label/{transaction_id}")
 def get_label(transaction_id: int, db: Session = Depends(get_db)):
