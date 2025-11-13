@@ -108,6 +108,7 @@ class StockLog(Base):
     packs = Column(Integer, default=0)
     tests = Column(Integer, default=0)
     note = Column(Text)
+    distributor_code = Column(Integer,ForeignKey(Distributor.code))
     created_at = Column(DateTime, server_default=func.current_timestamp())
     qr_file = Column(DateTime,default=datetime.utcnow)
     
