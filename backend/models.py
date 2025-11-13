@@ -16,6 +16,7 @@ from database import Base
 from sqlalchemy import event
 import enum
 from sqlalchemy import update
+from datetime import datetime
 
 class Entity(Base):
     __tablename__ = "entities"
@@ -108,7 +109,8 @@ class StockLog(Base):
     tests = Column(Integer, default=0)
     note = Column(Text)
     created_at = Column(DateTime, server_default=func.current_timestamp())
-
+    qr_file = Column(DateTime,default=datetime.utcnow)
+    qr_file = Column(String)
     entity = relationship("Entity", back_populates="stock_logs")
 
 

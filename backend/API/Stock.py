@@ -3,9 +3,14 @@ from sqlalchemy.orm import Session
 from dependencies import get_db
 from dependencies import get_current_user_payload
 import models, Schemas
+import qrcode
+import os 
+from datetime import datetime
+
 
 router = APIRouter(prefix="/stock", tags=["Stock Management"])
-
+QR_DIR = "qr_codes"
+os.makedirs(QR_DIR,exist_ok=True)
 
 # 1. Superadmin → Create Stock Item (+ assign to superadmin balance)
 @router.post("/items", response_model=Schemas.StockItemResponse)
@@ -103,7 +108,45 @@ def distribute_stock(
     db.add(transaction)
 
     db.commit()
+
     db.refresh(transaction)
+
+    if current_user.role=="superadmin":
+        distributor = db.query(models.User).filter(models.User.id==dist.receiver_id)
+
+        if distributor:
+            label_info ={
+                "total_packs":dist.quantity,
+                "distributor_name":distributor.name,
+                "distributor_code":distributor.code,
+                "generated_on":datetime.now().strftime("%d/%m/%Y")
+            }
+
+            label_entry = models.StockLabel(
+                transaction_id = transaction.id,
+                distributor_name = label_info["distributor_name"],
+                distributor_code = label_info["distributor_code"],
+                total_packs = label_info["total_packs"],
+                generated_on = datetime.now()
+            )
+            db.add(label_entry)
+            db.commit()
+            db.refresh(label_entry)
+
+            qr_text = (
+            f"Total Packs: {label_info['total_packs']}\n"
+            f"Distributor: {label_info['distributor_name']} ({label_info['distributor_code']})\n"
+            f"Generated On: {label_info['generated_on']}"
+        )
+
+        # Generate and save QR image
+        qr_img = qrcode.make(qr_text)
+        qr_filename = f"label_{label_entry.id}.png"
+        qr_path = os.path.join(QR_DIR, qr_filename)
+        qr_img.save(qr_path)
+
+        label_entry.qr_filename = qr_filename
+        db.commit()
 
     return {"message": "Stock distributed", "transaction_id": transaction.id}
 

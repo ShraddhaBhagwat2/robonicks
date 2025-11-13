@@ -4,7 +4,7 @@ import axios from 'axios';
 import { QRCodeSVG } from 'qrcode.react';
 
 // API Configuration
-const API_BASE_URL = 'https://robonik-project-production.up.railway.app'; // Change this to your FastAPI URL
+const API_BASE_URL = 'https://robonik-project-production.up.railway.app';
 
 interface Distributor {
   id: number;
@@ -27,6 +27,15 @@ interface QrCodeData {
   qrContent: string;
 }
 
+interface StockLabel {
+  id: number;
+  distributor_code: string;
+  distributor_name: string;
+  total_packs: number;
+  generated_on: string;
+  qr_filename: string;
+}
+
 const GenerateQrCode: React.FC = () => {
   const navigate = useNavigate();
   const [distributorCode, setDistributorCode] = useState('');
@@ -37,6 +46,7 @@ const GenerateQrCode: React.FC = () => {
   const [success, setSuccess] = useState('');
   const [qrCodes, setQrCodes] = useState<QrCodeData[]>([]);
   const [generated, setGenerated] = useState(false);
+  const [stockLabel, setStockLabel] = useState<StockLabel | null>(null);
 
   // Get auth token
   const getAuthToken = () => {
@@ -84,41 +94,118 @@ const GenerateQrCode: React.FC = () => {
     fetchDistributorDetails(distributorCode.toUpperCase());
   };
 
-  const generateQrCodes = () => {
+  // API call to generate and store QR codes in database
+  const generateAndStoreQrCodes = async () => {
     if (!selectedDistributor || numberOfPacks < 1) {
       setError('Invalid number of packs');
       return;
     }
 
     setIsLoading(true);
-    
-    // Simulate QR generation
-    setTimeout(() => {
-      const newQrCodes: QrCodeData[] = [];
-      const timestamp = Date.now();
+    setError('');
+
+    try {
+      const token = getAuthToken();
       
-      for (let i = 1; i <= numberOfPacks; i++) {
-        const qrContent = JSON.stringify({
-          distributorCode: selectedDistributor.code,
-          distributorName: selectedDistributor.name,
-          packNumber: i,
-          timestamp: timestamp,
+      // Prepare QR code data for API
+      const qrData = {
+        distributor_code: selectedDistributor.code,
+        distributor_name: selectedDistributor.name,
+        total_packs: numberOfPacks,
+        packs: Array.from({ length: numberOfPacks }, (_, i) => ({
+          pack_number: i + 1,
+          distributor_code: selectedDistributor.code,
+          distributor_name: selectedDistributor.name,
+          timestamp: new Date().toISOString(),
           type: 'IVD_PACK'
-        });
-        
-        newQrCodes.push({
-          distributorCode: selectedDistributor.code,
-          packNumber: i,
-          generatedAt: new Date().toISOString(),
-          qrContent: qrContent
-        });
-      }
+        }))
+      };
+
+      // Call the API to generate and store QR codes
+      const response = await axios.post(
+        `${API_BASE_URL}/dis/generate-qr-codes`,
+        qrData,
+        {
+          headers: { 
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          }
+        }
+      );
+
+      const { stock_label, qr_codes } = response.data;
       
-      setQrCodes(newQrCodes);
+      // Set the stock label information
+      setStockLabel(stock_label);
+      
+      // Transform the API response to match our frontend format
+      const transformedQrCodes: QrCodeData[] = qr_codes.map((qr: any) => ({
+        distributorCode: qr.distributor_code,
+        packNumber: qr.pack_number,
+        generatedAt: qr.generated_at,
+        qrContent: qr.qr_content
+      }));
+      
+      setQrCodes(transformedQrCodes);
       setGenerated(true);
-      setSuccess(`Successfully generated ${numberOfPacks} QR code(s)!`);
+      setSuccess(`Successfully generated and stored ${numberOfPacks} QR code(s)!`);
+      
+    } catch (error: any) {
+      console.error('Error generating QR codes:', error);
+      setError('Failed to generate QR codes. Please try again.');
+      
+      // Fallback to local generation if API fails
+      generateQrCodesLocally();
+    } finally {
       setIsLoading(false);
-    }, 1000);
+    }
+  };
+
+  // Fallback local QR code generation
+  const generateQrCodesLocally = () => {
+    if (!selectedDistributor) return;
+
+    const newQrCodes: QrCodeData[] = [];
+    const timestamp = Date.now();
+    
+    for (let i = 1; i <= numberOfPacks; i++) {
+      const qrContent = JSON.stringify({
+        distributorCode: selectedDistributor.code,
+        distributorName: selectedDistributor.name,
+        packNumber: i,
+        timestamp: timestamp,
+        type: 'IVD_PACK'
+      });
+      
+      newQrCodes.push({
+        distributorCode: selectedDistributor.code,
+        packNumber: i,
+        generatedAt: new Date().toISOString(),
+        qrContent: qrContent
+      });
+    }
+    
+    setQrCodes(newQrCodes);
+    setGenerated(true);
+    setSuccess(`Successfully generated ${numberOfPacks} QR code(s) locally!`);
+  };
+
+  // API to get stock label information
+  const fetchStockLabel = async (labelId: number) => {
+    try {
+      const token = getAuthToken();
+      const response = await axios.get(`${API_BASE_URL}/dis/label/${labelId}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setStockLabel(response.data);
+    } catch (error) {
+      console.error('Error fetching stock label:', error);
+    }
+  };
+
+  // API to get QR code image
+  const getQrCodeImageUrl = (labelId: number) => {
+    return `${API_BASE_URL}/dis/qr/${labelId}`;
   };
 
   const handlePrint = () => {
@@ -164,6 +251,13 @@ const GenerateQrCode: React.FC = () => {
                 margin-bottom: 20px;
                 border-radius: 5px;
               }
+              .stock-label-info {
+                background: #e8f4fd;
+                padding: 15px;
+                margin: 20px 0;
+                border-radius: 5px;
+                border-left: 4px solid #2196F3;
+              }
               @media print {
                 .qr-item { 
                   border: 1px solid #000 !important;
@@ -177,6 +271,14 @@ const GenerateQrCode: React.FC = () => {
               <h2>Distributor: ${selectedDistributor.name} (${selectedDistributor.code})</h2>
               <p>Generated on: ${new Date().toLocaleDateString()} ${new Date().toLocaleTimeString()}</p>
               <p>Total Packs: ${qrCodes.length}</p>
+              ${stockLabel ? `
+                <div class="stock-label-info">
+                  <h3>Stock Label Information</h3>
+                  <p><strong>Label ID:</strong> ${stockLabel.id}</p>
+                  <p><strong>Generated On:</strong> ${new Date(stockLabel.generated_on).toLocaleDateString()}</p>
+                  <p><strong>QR Filename:</strong> ${stockLabel.qr_filename}</p>
+                </div>
+              ` : ''}
             </div>
             <div class="qr-grid">
               ${qrCodes.map(qr => `
@@ -191,6 +293,9 @@ const GenerateQrCode: React.FC = () => {
                   </div>
                 </div>
               `).join('')}
+            </div>
+            <div style="margin-top: 30px; text-align: center; font-size: 12px; color: #666;">
+              <p>Generated via IVD Server | ${API_BASE_URL}</p>
             </div>
           </body>
         </html>
@@ -208,7 +313,6 @@ const GenerateQrCode: React.FC = () => {
 
   // Helper function to generate QR code as data URL for printing
   const generateQRCodeDataURL = (content: string): string => {
-    // Create a temporary canvas to generate QR code as image
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
     const size = 150;
@@ -217,12 +321,9 @@ const GenerateQrCode: React.FC = () => {
     canvas.height = size;
     
     if (ctx) {
-      // Draw white background
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(0, 0, size, size);
       
-      // Draw QR code pattern (simplified for demo)
-      // In a real implementation, you would use a proper QR code library
       ctx.fillStyle = '#000000';
       ctx.font = '10px monospace';
       ctx.fillText('QR Code', size/2 - 25, size/2);
@@ -238,6 +339,7 @@ const GenerateQrCode: React.FC = () => {
     setSelectedDistributor(null);
     setQrCodes([]);
     setGenerated(false);
+    setStockLabel(null);
     setError('');
     setSuccess('');
   };
@@ -352,7 +454,7 @@ const GenerateQrCode: React.FC = () => {
                   </div>
                   
                   <button
-                    onClick={generateQrCodes}
+                    onClick={generateAndStoreQrCodes}
                     disabled={isLoading}
                     className="w-full mt-4 bg-green-600 text-white py-3 px-4 rounded-xl hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-300 transition duration-200 font-medium shadow-lg disabled:opacity-50"
                   >
@@ -450,6 +552,20 @@ const GenerateQrCode: React.FC = () => {
               </div>
             )}
 
+            {/* Stock Label Information */}
+            {stockLabel && (
+              <div className="mb-4 p-4 bg-blue-50 border border-blue-200 rounded-xl">
+                <h4 className="font-semibold text-blue-800 mb-2">Stock Label Information</h4>
+                <div className="text-sm text-blue-700 space-y-1">
+                  <p><strong>Label ID:</strong> {stockLabel.id}</p>
+                  <p><strong>Distributor:</strong> {stockLabel.distributor_name} ({stockLabel.distributor_code})</p>
+                  <p><strong>Total Packs:</strong> {stockLabel.total_packs}</p>
+                  <p><strong>Generated On:</strong> {new Date(stockLabel.generated_on).toLocaleDateString()}</p>
+                  <p><strong>QR Filename:</strong> {stockLabel.qr_filename}</p>
+                </div>
+              </div>
+            )}
+
             {!generated ? (
               <div className="text-center py-12">
                 <svg className="w-16 h-16 text-gray-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -482,13 +598,14 @@ const GenerateQrCode: React.FC = () => {
                   ))}
                 </div>
 
-                <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
-                  <h4 className="font-semibold text-blue-800 mb-2">QR Code Information</h4>
-                  <div className="text-sm text-blue-700 space-y-1">
+                <div className="bg-green-50 border border-green-200 rounded-xl p-4">
+                  <h4 className="font-semibold text-green-800 mb-2">QR Code Information</h4>
+                  <div className="text-sm text-green-700 space-y-1">
                     <p><strong>Total Packs:</strong> {qrCodes.length}</p>
                     <p><strong>Distributor:</strong> {selectedDistributor?.name} ({selectedDistributor?.code})</p>
                     <p><strong>Generated On:</strong> {new Date().toLocaleDateString()}</p>
                     <p><strong>API Endpoint:</strong> {API_BASE_URL}</p>
+                    <p><strong>Status:</strong> Stored in database</p>
                   </div>
                 </div>
               </div>
@@ -506,7 +623,7 @@ const GenerateQrCode: React.FC = () => {
           </button>
           <button
             onClick={handleBackToIvd}
-            className="bg-blue-600 text-white px-6 py-3 rounded-xl hover:bg-blue-700 transition duration-200 font-medium"
+            className="bg-blue-600 text white px-6 py-3 rounded-xl hover:bg-blue-700 transition duration-200 font-medium"
           >
             Back to IVD Server
           </button>
