@@ -6,6 +6,10 @@ import models, Schemas
 import qrcode
 import os 
 from datetime import datetime
+from typing import List
+import uuid
+import json
+from fastapi.responses import FileResponse
 
 
 router = APIRouter(prefix="/stock", tags=["Stock Management"])
@@ -212,3 +216,151 @@ def get_stock_transactions(
         (models.StockTransaction.receiver_id == entity_id)
     ).all()
     return transactions
+class PackData(Schemas.BaseModel):
+    pack_number: int
+    distributor_code: str
+    distributor_name: str
+    timestamp: str
+    type: str = "IVD_PACK"
+
+class QRCodeGenerateRequest(Schemas.BaseModel):
+    distributor_code: str
+    distributor_name: str
+    total_packs: int
+    packs: List[PackData]
+
+class QRCodeResponse(Schemas.BaseModel):
+    pack_number: int
+    distributor_code: str
+    qr_content: str
+    generated_at: str
+
+class StockLabelResponse(Schemas.BaseModel):
+    id: int
+    distributor_code: str
+    distributor_name: str
+    total_packs: int
+    generated_on: str
+    qr_filename: str
+
+@router.post("/generate-qr-codes")
+def generate_qr_codes(
+    request: QRCodeGenerateRequest,
+    db: Session = Depends(get_db),
+    current_user: models.Entity = Depends(get_current_user_payload)
+):
+    """
+    Generate and store QR codes for distributor packs
+    """
+    if current_user.role != "superadmin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only superadmin can generate QR codes"
+        )
+
+    try:
+        # Generate unique filename for this batch
+        batch_id = str(uuid.uuid4())[:8]
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        qr_filename = f"qr_{request.distributor_code}_{timestamp}_{batch_id}.png"
+        qr_path = os.path.join(QR_DIR, qr_filename)
+
+        # Create a combined QR code image with all packs (or individual ones)
+        qr_codes_data = []
+        
+        for pack in request.packs:
+            # Create QR content
+            qr_content = json.dumps({
+                "distributorCode": pack.distributor_code,
+                "distributorName": pack.distributor_name,
+                "packNumber": pack.pack_number,
+                "timestamp": pack.timestamp,
+                "type": pack.type,
+                "batchId": batch_id
+            })
+            
+            # Generate QR code
+            qr = qrcode.QRCode(
+                version=1,
+                error_correction=qrcode.constants.ERROR_CORRECT_L,
+                box_size=10,
+                border=4,
+            )
+            qr.add_data(qr_content)
+            qr.make(fit=True)
+            
+            qr_img = qr.make_image(fill_color="black", back_color="white")
+            qr_img.save(qr_path)  # Save individual QR code
+            
+            qr_codes_data.append({
+                "pack_number": pack.pack_number,
+                "distributor_code": pack.distributor_code,
+                "qr_content": qr_content,
+                "generated_at": datetime.now().isoformat()
+            })
+
+        # Create stock label record in database
+        stock_label = models.StockLabel(
+            distributor_code=request.distributor_code,
+            distributor_name=request.distributor_name,
+            total_packs=request.total_packs,
+            generated_on=datetime.now(),
+            qr_filename=qr_filename,
+            transaction_id=int(batch_id, 16)  # Convert to integer for transaction ID
+        )
+        
+        db.add(stock_label)
+        db.commit()
+        db.refresh(stock_label)
+
+        return {
+            "message": f"Successfully generated {request.total_packs} QR code(s)",
+            "stock_label": {
+                "id": stock_label.id,
+                "distributor_code": stock_label.distributor_code,
+                "distributor_name": stock_label.distributor_name,
+                "total_packs": stock_label.total_packs,
+                "generated_on": stock_label.generated_on.isoformat(),
+                "qr_filename": stock_label.qr_filename
+            },
+            "qr_codes": qr_codes_data
+        }
+
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to generate QR codes: {str(e)}"
+        )
+
+@router.get("/label/{transaction_id}")
+def get_label(transaction_id: int, db: Session = Depends(get_db)):
+    label = db.query(models.StockLabel).filter(models.StockLabel.transaction_id == transaction_id).first()
+    if not label:
+        raise HTTPException(status_code=404, detail="Label not found")
+
+    qr_path = os.path.join(QR_DIR, label.qr_filename)
+    if not os.path.exists(qr_path):
+        raise HTTPException(status_code=404, detail="QR image missing")
+
+    return {
+        "id": label.id,
+        "total_packs": label.total_packs,
+        "distributor_code": label.distributor_code,
+        "distributor_name": label.distributor_name,
+        "generated_on": label.generated_on.isoformat(),
+        "qr_filename": label.qr_filename,
+        "qr_url": f"/dis/qr/{label.id}"
+    }
+
+@router.get("/qr/{label_id}")
+def get_qr(label_id: int, db: Session = Depends(get_db)):
+    label = db.query(models.StockLabel).filter(models.StockLabel.id == label_id).first()
+    if not label:
+        raise HTTPException(status_code=404, detail="Label not found")
+
+    qr_path = os.path.join(QR_DIR, label.qr_filename)
+    if not os.path.exists(qr_path):
+        raise HTTPException(status_code=404, detail="QR image missing")
+
+    return FileResponse(qr_path)

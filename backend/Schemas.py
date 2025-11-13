@@ -1,5 +1,5 @@
 from pydantic import BaseModel, EmailStr
-from typing import Optional
+from typing import Optional,List
 
 
 # ---------------------------
@@ -100,3 +100,30 @@ class VerifyOtpRequest(BaseModel):
 # Response schema for OTP verification
 class VerifyOtpResponse(BaseModel):
     message: str
+
+class PackData(BaseModel):
+    pack_number: int
+    distributor_code: str
+    distributor_name: str
+    timestamp: str
+    type: str = "IVD_PACK"
+
+class QRCodeGenerateRequest(BaseModel):
+    distributor_code: str
+    distributor_name: str
+    total_packs: int
+    packs: List[PackData]
+
+class QRCodeResponse(BaseModel):
+    pack_number: int
+    distributor_code: str
+    qr_content: str
+    generated_at: str
+
+class StockLabelResponse(BaseModel):
+    id: int
+    distributor_code: str
+    distributor_name: str
+    total_packs: int
+    generated_on: str
+    qr_filename: str

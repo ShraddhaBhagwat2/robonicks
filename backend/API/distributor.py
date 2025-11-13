@@ -6,13 +6,8 @@ import Schemas
 from utils.Auth import hash_password
 from dependencies import get_current_user_payload
 from dependencies import get_db
-import os
-
-
 
 router = APIRouter(prefix="/dis",tags=["Distributor"])
-QR_DIR = "qr_codes"
-os.makedirs(QR_DIR, exist_ok=True)
 @router.post("/dist")
 def create_distributor(
     distributor: Schemas.DistributorCreate,
@@ -299,36 +294,3 @@ def get_distributor_by_name(
         }
         for dist in distributors
     ]
-
-from fastapi.responses import FileResponse
-
-@router.get("/label/{transaction_id}")
-def get_label(transaction_id: int, db: Session = Depends(get_db)):
-    label = db.query(models.StockLabel).filter(models.StockLabel.transaction_id == transaction_id).first()
-    if not label:
-        raise HTTPException(status_code=404, detail="Label not found")
-
-    qr_path = os.path.join(QR_DIR, label.qr_filename)
-    if not os.path.exists(qr_path):
-        raise HTTPException(status_code=404, detail="QR image missing")
-
-    return {
-        "total_packs": label.total_packs,
-        "distributor": f"{label.distributor_name} ({label.distributor_code})",
-        "generated_on": label.generated_on.strftime("%d/%m/%Y"),
-        "qr_url": f"/stock/qr/{label.id}"
-    }
-
-
-@router.get("/qr/{label_id}")
-def get_qr(label_id: int, db: Session = Depends(get_db)):
-    label = db.query(models.StockLabel).filter(models.StockLabel.id == label_id).first()
-    if not label:
-        raise HTTPException(status_code=404, detail="Label not found")
-
-    qr_path = os.path.join(QR_DIR, label.qr_filename)
-    if not os.path.exists(qr_path):
-        raise HTTPException(status_code=404, detail="QR image missing")
-
-    return FileResponse(qr_path)
-
