@@ -24,7 +24,7 @@ class Entity(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     type = Column(Enum("owner", "lab", "distributor", name="entity_type"), nullable=False)
     email = Column(String(100), unique=True, nullable=False)
-    password = Column(String(255), nullable=False)
+    password = Column(String(255), nullable=True)
     name = Column(String(50), nullable=False)
     mobile = Column(String(12))
     address1 = Column(String(20))
