@@ -10,7 +10,7 @@ class DistributorCreate(BaseModel):
     
     name: str
     email: EmailStr
-    password: str
+    password: Optional[str]
     mobile: Optional[str] = None
     address1: str
     address2: str

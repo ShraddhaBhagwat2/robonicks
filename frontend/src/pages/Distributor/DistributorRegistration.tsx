@@ -9,7 +9,7 @@ const API_BASE_URL = 'https://robonik-project-production.up.railway.app';
 interface DistributorFormData {
   name: string;
   email: string;
-  password: string;
+  // password: string;
   mobile: string;
   address1: string;
   address2: string;
@@ -46,7 +46,7 @@ const DistributorRegistration: React.FC = () => {
   const [formData, setFormData] = useState<DistributorFormData>({
     name: '',
     email: '',
-    password: '',
+    // password: '',
     mobile: '',
     address1: '',
     address2: '',
@@ -214,7 +214,7 @@ const DistributorRegistration: React.FC = () => {
     setFormData({
       name: distributor.name,
       email: distributor.email,
-      password: '',
+      // password: '',
       mobile: distributor.mobile,
       address1: distributor.address1 || '',
       address2: distributor.address2 || '',
@@ -243,7 +243,7 @@ const DistributorRegistration: React.FC = () => {
     setFormData({
       name: distributor.name,
       email: distributor.email,
-      password: '',
+      // password: '',
       mobile: distributor.mobile,
       address1: distributor.address1 || '',
       address2: distributor.address2 || '',
@@ -290,7 +290,7 @@ const DistributorRegistration: React.FC = () => {
       setFormData({
         name: '',
         email: '',
-        password: '',
+        // password: '',
         mobile: '',
         address1: '',
         address2: '',
@@ -384,7 +384,7 @@ const DistributorRegistration: React.FC = () => {
     setFormData({
       name: '',
       email: '',
-      password: '',
+      // password: '',
       mobile: '',
       address1: '',
       address2: '',
@@ -796,7 +796,7 @@ const DistributorRegistration: React.FC = () => {
                     <label htmlFor="password" className="block text-sm font-medium text-gray-700">
                       Password {showEditForm && <span className="text-gray-500 text-sm">(leave blank to keep current)</span>}
                     </label>
-                    <input
+                    {/* <input
                       type="password"
                       id="password"
                       name="password"
@@ -805,7 +805,7 @@ const DistributorRegistration: React.FC = () => {
                       required={!showEditForm}
                       className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200"
                       placeholder={showEditForm ? "Enter new password to update" : "Enter password"}
-                    />
+                    /> */}
                   </div>
 
                   <div className="space-y-2">

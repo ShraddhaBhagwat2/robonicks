@@ -1,302 +1,301 @@
-import React, { useState, useEffect } from 'react';
+// src/pages/SummaryAll.tsx
+import React, { useEffect, useState } from "react";
+import { BrowserRouter as Router, Routes, Route, Link, useNavigate } from "react-router-dom";
+import axios from "axios";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 
-// Types
-interface LabStock {
-  labName: string;
-  stockInOpen: number;
-  stockPack: number;
-  average: number;
-  negatives: number;
-}
+/*
+SummaryAll.tsx
+- Shows aggregated summary for ALL distributors
+- Provides Add / Transfer Stock modal (superadmin -> distributor) which calls POST /stock/distribute
+- Expects backend endpoints:
+  GET  /dis/stock-summary        -> returns array of summaries (recommended)
+  GET  /dis/distributors
+  GET  /stock/items
+  POST /stock/distribute
+- Token is read from localStorage.getItem('token')
+- Tailwind classes used; adjust if not using Tailwind
+*/
 
-interface ConsumptionData {
-  month: string;
-  testsPerDay: number;
-  negatives: number;
-}
+const API_BASE = "https://robonik-project-production.up.railway.app";
+const CHART_COLORS = ["#4F46E5", "#06B6D4", "#F59E0B"];
+const getAuthToken = () => localStorage.getItem("token");
 
-const IvdServerDashboard: React.FC = () => {
-  // Form States
-  const [selectedState, setSelectedState] = useState<string>('Select State');
-  const [selectedYear, setSelectedYear] = useState<string>('Select Year');
-  const [selectedLab, setSelectedLab] = useState<string>('Pat cummins');
+const api = axios.create({ baseURL: API_BASE, timeout: 15000 });
+api.interceptors.request.use((cfg) => {
+  const t = getAuthToken();
+  if (t && cfg.headers) cfg.headers.Authorization = `Bearer ${t}`;
+  return cfg;
+});
 
-  // Data States
-  const [labStock, setLabStock] = useState<LabStock[]>([
-    { labName: 'Pat cummins', stockInOpen: 0, stockPack: 0, average: 0, negatives: 0 }
-  ]);
-  const [consumptionData, setConsumptionData] = useState<ConsumptionData[]>([]);
-
-  // Available options
-  const states = ['Select State', 'Maharashtra', 'Karnataka'];
-  const years = ['Select Year', '2024', '2025'];
-  const labs = ['Pat cummins'];
-
-  // Initialize consumption data
-  useEffect(() => {
-    const months = [
-      'JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE',
-      'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'
-    ];
-    
-    const initialData = months.map(month => ({
-      month,
-      testsPerDay: 0,
-      negatives: 0
-    }));
-    
-    setConsumptionData(initialData);
-  }, []);
-
-  // API Integration Points - Add your API calls here
-  const fetchLabStockData = async () => {
-    // Add your API integration here
-    console.log('Fetching lab stock data for:', selectedLab);
-    
-    // Mock data for UI demonstration
-    const mockData: LabStock[] = [
-      {
-        labName: selectedLab,
-        stockInOpen: 150,
-        stockPack: 25,
-        average: 175,
-        negatives: 12
-      }
-    ];
-    setLabStock(mockData);
-  };
-
-  const fetchConsumptionData = async () => {
-    if (selectedState === 'Select State' || selectedYear === 'Select Year') return;
-
-    // Add your API integration here
-    console.log('Fetching consumption data for:', selectedState, selectedYear);
-    
-    // Mock data for UI demonstration
-    const mockData: ConsumptionData[] = consumptionData.map(item => ({
-      ...item,
-      testsPerDay: Math.floor(Math.random() * 100) + 50,
-      negatives: Math.floor(Math.random() * 20)
-    }));
-    
-    setConsumptionData(mockData);
-  };
-
+export default function SummaryAllApp() {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-6">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-gray-800 mb-2">IVD Server</h1>
-          <p className="text-gray-600">Comprehensive diagnostic data management</p>
-        </div>
-
-        {/* API Integration Space */}
-        <div className="bg-white rounded-2xl shadow-lg p-6 mb-8 border border-blue-200">
-          <h2 className="text-2xl font-semibold text-gray-800 mb-4">API Integration</h2>
-          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-            <p className="text-yellow-800 text-sm">
-              <strong>Integration Point:</strong> Add your API calls in the fetchLabStockData and fetchConsumptionData functions
-            </p>
-          </div>
-        </div>
-
-        {/* Main Dashboard Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* Left Column - Lab Stock */}
-          <div className="space-y-8">
-            {/* Summary Stock at Lab */}
-            <div className="bg-white rounded-2xl shadow-lg p-6">
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-2xl font-semibold text-gray-800">Summary Stock at Lab</h2>
-                <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
-              </div>
-
-              {/* Lab Selection */}
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Lab Name
-                </label>
-                <div className="flex gap-4">
-                  <select 
-                    value={selectedLab}
-                    onChange={(e) => setSelectedLab(e.target.value)}
-                    className="flex-1 px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
-                  >
-                    {labs.map(lab => (
-                      <option key={lab} value={lab}>{lab}</option>
-                    ))}
-                  </select>
-                  <button 
-                    onClick={fetchLabStockData}
-                    className="px-6 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-all duration-200 font-medium"
-                  >
-                    Fetch Data
-                  </button>
-                </div>
-              </div>
-
-              {/* Stock Table */}
-              <div className="overflow-hidden rounded-xl border border-gray-200">
-                <table className="w-full">
-                  <thead>
-                    <tr className="bg-gradient-to-r from-blue-500 to-blue-600 text-white">
-                      <th className="px-6 py-4 text-left font-semibold">Stock in Open</th>
-                      <th className="px-6 py-4 text-left font-semibold">Stock Pack</th>
-                      <th className="px-6 py-4 text-left font-semibold">Average</th>
-                      <th className="px-6 py-4 text-left font-semibold">No. of negatives</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-200">
-                    {labStock.map((stock, index) => (
-                      <tr key={index} className="hover:bg-gray-50 transition-colors duration-150">
-                        <td className="px-6 py-4">
-                          <span className="font-medium text-gray-900">{stock.stockInOpen}</span>
-                          <span className="text-sm text-gray-500 ml-1">tests</span>
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className="font-medium text-gray-900">{stock.stockPack}</span>
-                          <span className="text-sm text-gray-500 ml-1">packs</span>
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className="font-medium text-gray-900">{stock.average}</span>
-                          <span className="text-sm text-gray-500 ml-1">tests</span>
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className="font-medium text-gray-900">{stock.negatives}</span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {/* Consumption Pattern Overview */}
-            <div className="bg-white rounded-2xl shadow-lg p-6">
-              <h2 className="text-2xl font-semibold text-gray-800 mb-6">Consumption Overview</h2>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="bg-blue-50 rounded-xl p-4 border border-blue-200">
-                  <div className="text-blue-600 text-sm font-medium">Statewise</div>
-                  <div className="text-2xl font-bold text-gray-800 mt-1">Analysis</div>
-                </div>
-                <div className="bg-green-50 rounded-xl p-4 border border-green-200">
-                  <div className="text-green-600 text-sm font-medium">Labwise</div>
-                  <div className="text-2xl font-bold text-gray-800 mt-1">Tracking</div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Column - Consumption Pattern */}
-          <div className="bg-white rounded-2xl shadow-lg p-6">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-2xl font-semibold text-gray-800">Consumption Pattern</h2>
-              <div className="w-3 h-3 bg-blue-500 rounded-full animate-pulse"></div>
-            </div>
-
-            {/* Filters */}
-            <div className="bg-gradient-to-r from-gray-50 to-blue-50 rounded-xl p-6 mb-6 border border-gray-200">
-              <h3 className="text-lg font-semibold text-gray-800 mb-4">Filters</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    State
-                  </label>
-                  <select 
-                    value={selectedState}
-                    onChange={(e) => setSelectedState(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
-                  >
-                    {states.map(state => (
-                      <option key={state} value={state}>{state}</option>
-                    ))}
-                  </select>
-                </div>
-                
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Year
-                  </label>
-                  <select 
-                    value={selectedYear}
-                    onChange={(e) => setSelectedYear(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
-                  >
-                    {years.map(year => (
-                      <option key={year} value={year}>{year}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-              
-              <button 
-                onClick={fetchConsumptionData}
-                disabled={selectedState === 'Select State' || selectedYear === 'Select Year'}
-                className="w-full mt-4 px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-all duration-200 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+    
+      <div className="min-h-screen bg-gray-50">
+        <nav className="bg-white shadow">
+          <div className="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
+            <Link to="/summary-stock" className="text-xl font-bold text-indigo-600">
+              IVD Stock Dashboard
+            </Link>
+            <div className="flex gap-3 items-center">
+              <Link to="/summary-stock" className="text-sm text-gray-700 hover:text-indigo-600">
+                Summary
+              </Link>
+              <Link to="/stock-items" className="text-sm text-gray-700 hover:text-indigo-600">
+                Stock Items
+              </Link>
+              <button
+                onClick={() => {
+                  localStorage.removeItem("token");
+                  window.location.reload();
+                }}
+                className="text-sm text-red-500"
               >
-                Generate Consumption Report
+                Logout
               </button>
             </div>
-
-            {/* Consumption Table */}
-            {(selectedState !== 'Select State' && selectedYear !== 'Select Year') && (
-              <div>
-                <div className="overflow-hidden rounded-xl border border-gray-200">
-                  <table className="w-full">
-                    <thead>
-                      <tr className="bg-gradient-to-r from-purple-500 to-purple-600 text-white">
-                        <th className="px-6 py-4 text-left font-semibold">Month</th>
-                        <th className="px-6 py-4 text-left font-semibold">No.test/day</th>
-                        <th className="px-6 py-4 text-left font-semibold">No. of negatives</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-200">
-                      {consumptionData.map((data, index) => (
-                        <tr key={index} className="hover:bg-gray-50 transition-colors duration-150">
-                          <td className="px-6 py-4 font-medium text-gray-900">{data.month}</td>
-                          <td className="px-6 py-4">
-                            <span className="font-medium text-gray-900">{data.testsPerDay}</span>
-                          </td>
-                          <td className="px-6 py-4">
-                            <span className="font-medium text-gray-900">{data.negatives}</span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                
-                <div className="mt-4 p-4 bg-gray-50 rounded-xl border border-gray-200">
-                  <p className="text-sm text-gray-600 text-center">
-                    <strong>Note:</strong> Table displays consumption data based on your state and year selection
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {/* Empty State */}
-            {(selectedState === 'Select State' || selectedYear === 'Select Year') && (
-              <div className="text-center py-12">
-                <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <svg className="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                  </svg>
-                </div>
-                <h3 className="text-lg font-medium text-gray-900 mb-2">Select State and Year</h3>
-                <p className="text-gray-500">Choose a state and year to view consumption data</p>
-              </div>
-            )}
           </div>
+        </nav>
+
+        <main className="max-w-7xl mx-auto p-6">
+          <Routes>
+            <Route path="/summary-stock" element={<SummaryAll />} />
+            <Route path="/" element={<SummaryAll />} />
+          </Routes>
+        </main>
+      </div>
+    
+  );
+}
+
+function SummaryAll() {
+  const navigate = useNavigate();
+  const [summaryList, setSummaryList] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [showAddModal, setShowAddModal] = useState(false);
+
+  useEffect(() => {
+    fetchAllSummaries();
+  }, []);
+
+  async function fetchAllSummaries() {
+    setIsLoading(true);
+    setError("");
+    try {
+      // Prefer single aggregated endpoint on server:
+      // GET /dis/stock-summary  -> returns array of summaries
+      const res = await api.get("/dis/stock-summary");
+      setSummaryList(res.data || []);
+    } catch (err) {
+      console.error(err);
+      setError(
+        "Failed to load summaries. Backend must support GET /dis/stock-summary returning an array."
+      );
+      setSummaryList([]);
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  // top-level totals
+  const totals = summaryList.reduce(
+    (acc, s) => {
+      acc.currentStock += s?.currentStock || 0;
+      acc.low += s?.lowStockItems || 0;
+      acc.critical += s?.criticalStockItems || 0;
+      return acc;
+    },
+    { currentStock: 0, low: 0, critical: 0 }
+  );
+
+  return (
+    <div>
+      <div className="mb-6 flex justify-between items-center">
+        <div>
+          <h2 className="text-2xl font-semibold">All Distributors — Stock Summary</h2>
+          <p className="text-sm text-gray-500">Overview across all distributors</p>
+        </div>
+        <div className="flex gap-3">
+          <button onClick={() => fetchAllSummaries()} className="px-4 py-2 bg-indigo-600 text-white rounded">
+            Refresh
+          </button>
+          <button onClick={() => setShowAddModal(true)} className="px-4 py-2 bg-green-600 text-white rounded">
+            Add / Transfer Stock
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+        <div className="bg-white p-6 rounded shadow">
+          <div className="text-sm text-gray-500">Total Stock (all distributors)</div>
+          <div className="text-3xl font-bold">{totals.currentStock}</div>
+        </div>
+        <div className="bg-white p-6 rounded shadow">
+          <div className="text-sm text-gray-500">Low Stock Items (sum)</div>
+          <div className="text-3xl font-bold">{totals.low}</div>
+        </div>
+        <div className="bg-white p-6 rounded shadow">
+          <div className="text-sm text-gray-500">Critical Stock Items (sum)</div>
+          <div className="text-3xl font-bold">{totals.critical}</div>
+        </div>
+      </div>
+
+      <div className="bg-white p-6 rounded shadow">
+        <h3 className="text-lg font-medium mb-4">Per-distributor Summary</h3>
+
+        {isLoading ? (
+          <div>Loading...</div>
+        ) : error ? (
+          <div className="text-red-500">{error}</div>
+        ) : (
+          <div className="space-y-4">
+            <div style={{ height: 300 }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={summaryList.map((s) => ({ name: s.distributorCode, stock: s.currentStock || 0 }))}>
+                  <XAxis dataKey="name" />
+                  <YAxis />
+                  <Tooltip />
+                  <Bar dataKey="stock" name="Stock" fill={CHART_COLORS[0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {summaryList.map((s: any) => (
+                <div key={s.distributorCode} className="p-4 border rounded flex justify-between items-center">
+                  <div>
+                    <div className="font-semibold">
+                      {s.distributorName} <span className="text-sm text-gray-500">({s.distributorCode})</span>
+                    </div>
+                    <div className="text-sm text-gray-500">Updated: {new Date(s.lastUpdated).toLocaleString()}</div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-2xl font-bold">{s.currentStock}</div>
+                    <div className="text-sm text-gray-500">Low: {s.lowStockItems} • Critical: {s.criticalStockItems}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {showAddModal && (
+        <AddStockModal
+          onClose={() => setShowAddModal(false)}
+          onSuccess={() => {
+            setShowAddModal(false);
+            fetchAllSummaries();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function AddStockModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: () => void }) {
+  const [distributors, setDistributors] = useState<any[]>([]);
+  const [stockItems, setStockItems] = useState<any[]>([]);
+  const [selectedDistributor, setSelectedDistributor] = useState("");
+  const [selectedStockItem, setSelectedStockItem] = useState<number | "">("");
+  const [quantity, setQuantity] = useState<number | "">("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    fetchDistributors();
+    fetchStockItems();
+  }, []);
+
+  async function fetchDistributors() {
+    try {
+      const res = await api.get("/dis/distributors");
+      setDistributors(res.data || []);
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  async function fetchStockItems() {
+    try {
+      const res = await api.get("/stock/items");
+      setStockItems(res.data || []);
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  async function handleSubmit() {
+    setError("");
+    if (!selectedDistributor) return setError("Select distributor");
+    if (!selectedStockItem) return setError("Select stock item");
+    if (!quantity || Number(quantity) <= 0) return setError("Enter valid quantity");
+
+    setIsSubmitting(true);
+    try {
+      // Option B: transfer with deduction — backend will derive sender from current_user
+      const payload = {
+        stock_item_id: Number(selectedStockItem),
+        receiver_id: Number(selectedDistributor),
+        quantity: Number(quantity),
+      };
+      await api.post("/stock/distribute", payload);
+      onSuccess();
+    } catch (err: any) {
+      console.error(err);
+      setError(err?.response?.data?.detail || "Failed to transfer stock");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-50 z-50">
+      <div className="bg-white w-full max-w-xl p-6 rounded shadow">
+        <div className="flex justify-between items-center mb-4">
+          <h4 className="text-lg font-semibold">Transfer Stock to Distributor</h4>
+          <button onClick={onClose} className="text-gray-500">
+            Close
+          </button>
         </div>
 
-        {/* Footer */}
-        <div className="mt-8 text-center text-gray-500 text-sm">
-          <p>IVD Server Dashboard • Modern Healthcare Analytics</p>
+        <div className="grid grid-cols-1 gap-3">
+          <label className="text-sm">Distributor</label>
+          <select value={selectedDistributor} onChange={(e) => setSelectedDistributor(e.target.value)} className="p-2 border rounded">
+            <option value="">-- select distributor --</option>
+            {distributors.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name} ({d.code})
+              </option>
+            ))}
+          </select>
+
+          <label className="text-sm">Stock Item</label>
+          <select value={selectedStockItem as any} onChange={(e) => setSelectedStockItem(Number(e.target.value))} className="p-2 border rounded">
+            <option value="">-- select stock item --</option>
+            {stockItems.map((s: any) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+
+          <label className="text-sm">Quantity</label>
+          <input type="number" value={quantity as any} onChange={(e) => setQuantity(Number(e.target.value))} className="p-2 border rounded" />
+
+          {error && <div className="text-red-500">{error}</div>}
+
+          <div className="flex justify-end gap-2 mt-4">
+            <button onClick={onClose} className="px-4 py-2 border rounded">
+              Cancel
+            </button>
+            <button onClick={handleSubmit} disabled={isSubmitting} className="px-4 py-2 bg-green-600 text-white rounded disabled:opacity-50">
+              {isSubmitting ? "Sending..." : "Transfer"}
+            </button>
+          </div>
         </div>
       </div>
     </div>
   );
-};
-
-export default IvdServerDashboard;
+}
