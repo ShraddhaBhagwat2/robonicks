@@ -10,7 +10,7 @@ class DistributorCreate(BaseModel):
     
     name: str
     email: EmailStr
-    password: Optional[str]
+   
     mobile: Optional[str] = None
     address1: str
     address2: str
@@ -23,7 +23,7 @@ class LabCreate(BaseModel):
     code: str
     name: str
     email: EmailStr
-    password: str
+    
     mobile: Optional[str] = None
     address1: str
     address2: str

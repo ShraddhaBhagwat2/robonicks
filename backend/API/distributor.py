@@ -31,8 +31,7 @@ def create_distributor(
         role="distributor",
         name=distributor.name,
         email=distributor.email,
-        password=hash_password(distributor.password),
-        parent_id=current_user.id,
+        
         mobile=distributor.mobile,
         address1=distributor.address1,
         address2=distributor.address2,
@@ -136,8 +135,7 @@ def update_distributor(
     # Update fields
     db_distributor.name = distributor.name
     db_distributor.email = distributor.email
-    if distributor.password:  # Only update password if provided
-        db_distributor.password = hash_password(distributor.password)
+    
     db_distributor.mobile = distributor.mobile
     db_distributor.address1 = distributor.address1
     db_distributor.address2 = distributor.address2
