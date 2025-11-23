@@ -2,6 +2,20 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 
+// API Configuration - Easy to change
+const API_CONFIG = {
+  BASE_URL: 'https://robonik-project-production.up.railway.app',
+  ENDPOINTS: {
+    DISTRIBUTORS: '/dis/distributors',
+    STOCK_SUMMARY: '/dis/stock-summary'
+  }
+};
+
+// Helper function to build API URLs
+const buildApiUrl = (endpoint: string, param: string = '') => {
+  return `${API_CONFIG.BASE_URL}${endpoint}${param ? `/${param}` : ''}`;
+};
+
 interface Distributor {
   id: number;
   code: string;
@@ -37,9 +51,12 @@ const SummaryStock: React.FC = () => {
   const fetchDistributors = async () => {
     try {
       const token = getAuthToken();
-      const response = await axios.get('https://robonik-project-production.up.railway.app/dis/distributors', {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const response = await axios.get(
+        buildApiUrl(API_CONFIG.ENDPOINTS.DISTRIBUTORS), 
+        {
+          headers: { Authorization: `Bearer ${token}` }
+        }
+      );
       setDistributors(response.data);
     } catch (error) {
       console.error('Error fetching distributors:', error);
@@ -54,10 +71,12 @@ const SummaryStock: React.FC = () => {
 
     try {
       const token = getAuthToken();
-      // This endpoint should return stock summary for the distributor
-      const response = await axios.get(`https://robonik-project-production.up.railway.app/dis/stock-summary/${distributorCode}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const response = await axios.get(
+        buildApiUrl(API_CONFIG.ENDPOINTS.STOCK_SUMMARY, distributorCode),
+        {
+          headers: { Authorization: `Bearer ${token}` }
+        }
+      );
       setStockSummary(response.data);
     } catch (error: any) {
       console.error('Error fetching stock summary:', error);

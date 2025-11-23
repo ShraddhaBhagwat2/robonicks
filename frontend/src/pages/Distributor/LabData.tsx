@@ -25,8 +25,8 @@ interface Distributor {
 interface QrCodeData {
   pack_number: number;
   distributor_code: string;
-  qr_content: string; // exact string returned by backend
-  qr_image?: string; // optional image filename on server
+  qr_content: string;
+  qr_image?: string;
   generated_at: string;
 }
 
@@ -49,16 +49,35 @@ const GenerateQrCode: React.FC = () => {
   const [stockLabel, setStockLabel] = useState<StockLabel | null>(null);
 
   const [isLoading, setIsLoading] = useState(false);
+  const [isSearching, setIsSearching] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
   const getAuthToken = () => localStorage.getItem("token");
 
+  // Reset form when distributor code changes
+  const handleDistributorCodeChange = (code: string) => {
+    const upperCode = code.toUpperCase();
+    setDistributorCode(upperCode);
+    
+    // Reset everything if distributor code changes
+    if (selectedDistributor && selectedDistributor.code !== upperCode) {
+      setSelectedDistributor(null);
+      setQrCodes([]);
+      setStockLabel(null);
+      setError("");
+      setSuccess("");
+    }
+  };
+
   // Fetch distributor details
   const fetchDistributorDetails = async (code: string) => {
-    setIsLoading(true);
+    setIsSearching(true);
     setError("");
     setSelectedDistributor(null);
+    setQrCodes([]);
+    setStockLabel(null);
+    setSuccess("");
 
     try {
       const token = getAuthToken();
@@ -67,21 +86,23 @@ const GenerateQrCode: React.FC = () => {
       });
 
       const distributor = res.data;
-      // optional: add mock stock if backend doesn't return it
-      setSelectedDistributor({ ...distributor, currentStock: distributor.currentStock ?? Math.floor(Math.random() * 50) + 10 });
-      setSuccess("Distributor found");
+      setSelectedDistributor({ 
+        ...distributor, 
+        currentStock: distributor.currentStock ?? Math.floor(Math.random() * 50) + 10 
+      });
+      setSuccess(`✅ Distributor found: ${distributor.name}`);
     } catch (err: any) {
       console.error(err);
-      setError(err?.response?.data?.detail || "Failed to fetch distributor");
+      setError(err?.response?.data?.detail || "❌ Failed to fetch distributor details");
     } finally {
-      setIsLoading(false);
+      setIsSearching(false);
     }
   };
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (!distributorCode.trim()) {
-      setError("Please enter distributor code");
+      setError("❌ Please enter distributor code");
       return;
     }
     fetchDistributorDetails(distributorCode.toUpperCase());
@@ -90,11 +111,11 @@ const GenerateQrCode: React.FC = () => {
   // Generate and store QR codes on backend
   const generateAndStoreQrCodes = async () => {
     if (!selectedDistributor) {
-      setError("Select distributor first");
+      setError("❌ Please select a distributor first");
       return;
     }
     if (numberOfPacks < 1) {
-      setError("Invalid number of packs");
+      setError("❌ Number of packs must be at least 1");
       return;
     }
 
@@ -127,22 +148,20 @@ const GenerateQrCode: React.FC = () => {
 
       setStockLabel(stock_label);
       setQrCodes(qr_codes);
-      setSuccess(`Generated ${qr_codes.length} QR code(s)`);
+      setSuccess(`✅ Generated ${qr_codes.length} QR code(s) for ${selectedDistributor.name}`);
     } catch (err: any) {
       console.error(err);
-      setError(err?.response?.data?.detail || "Failed to generate QR codes");
+      setError(err?.response?.data?.detail || "❌ Failed to generate QR codes");
     } finally {
       setIsLoading(false);
     }
   };
 
   /**
-   * Convert a QR content string (exact from backend) into a PNG data URL.
-   * We render a <QRCodeSVG/> into a hidden container, serialize the svg, draw it on canvas and return PNG dataURL.
+   * Convert a QR content string into a PNG data URL
    */
   const generateQRDataUrl = (text: string, size = 300): Promise<string> => {
     return new Promise((resolve, reject) => {
-      // create container offscreen
       const container = document.createElement("div");
       container.style.position = "fixed";
       container.style.left = "-9999px";
@@ -153,7 +172,6 @@ const GenerateQrCode: React.FC = () => {
         const root = createRoot(container);
         root.render(<QRCodeSVG value={text} size={size} level="M" includeMargin={true} />);
 
-        // wait for next frame so svg is in DOM
         requestAnimationFrame(() => {
           const svg = container.querySelector("svg");
           if (!svg) {
@@ -176,7 +194,6 @@ const GenerateQrCode: React.FC = () => {
                 canvas.height = img.height;
                 const ctx = canvas.getContext("2d");
                 if (!ctx) throw new Error("Canvas not supported");
-                // ensure white bg (some QR readers need contrast)
                 ctx.fillStyle = "#ffffff";
                 ctx.fillRect(0, 0, canvas.width, canvas.height);
                 ctx.drawImage(img, 0, 0);
@@ -213,7 +230,7 @@ const GenerateQrCode: React.FC = () => {
     });
   };
 
-  // helper to create small printable card html for a pack
+  // Helper to create printable card HTML
   const makeQRCardHtml = (pack: QrCodeData, imgDataUrl: string) => {
     return `
       <div class="qr-card">
@@ -227,22 +244,20 @@ const GenerateQrCode: React.FC = () => {
     `;
   };
 
-  // Popup-safe print (open window first)
+  // Print functionality
   const handlePrint = async () => {
     if (!selectedDistributor || qrCodes.length === 0) {
-      setError("No QR codes to print");
+      setError("❌ No QR codes to print");
       return;
     }
 
-    // Open window immediately (user-initiated) to avoid popup blocking
     const w = window.open("", "_blank", "noopener,noreferrer");
     if (!w) {
-      setError("Popup blocked. Please allow popups for this site.");
+      setError("❌ Popup blocked. Please allow popups for this site.");
       return;
     }
 
-    // temporary content while we prepare images
-    w.document.write(`<html><body><h3 style=\"font-family:Arial\">Preparing QR codes...</h3></body></html>`);
+    w.document.write(`<html><body><h3 style="font-family:Arial">Preparing QR codes...</h3></body></html>`);
     w.document.close();
 
     setIsLoading(true);
@@ -298,7 +313,7 @@ const GenerateQrCode: React.FC = () => {
 
     } catch (err: any) {
       console.error(err);
-      setError("Failed to prepare printable QR codes. See console for details.");
+      setError("❌ Failed to prepare printable QR codes");
       w.close();
     } finally {
       setIsLoading(false);
@@ -322,90 +337,264 @@ const GenerateQrCode: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
-      <div className="max-w-6xl mx-auto">
-        <div className="flex justify-between items-center mb-8">
-          <button onClick={() => navigate('/server')} className="text-blue-600">Back to IVD Server</button>
-          <div className="text-center">
-            <h1 className="text-3xl font-bold">QR Code Generator</h1>
-            <p className="text-sm text-gray-500">API: {API_BASE_URL}</p>
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-4">
+      <div className="max-w-7xl mx-auto">
+        {/* Header */}
+        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-12 gap-6">
+          <div className="flex items-center gap-6">
+            <button
+              onClick={() => navigate('/server')}
+              className="flex items-center text-slate-300 hover:text-white transition duration-300 font-medium bg-slate-800 bg-opacity-50 px-6 py-3 rounded-2xl shadow-lg hover:bg-slate-700 hover:shadow-xl backdrop-blur-sm border border-slate-700"
+            >
+              <svg className="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+              </svg>
+              Back to IVD Server
+            </button>
           </div>
-          <div style={{width:96}} />
+
+          <div className="text-center">
+            <h1 className="text-5xl md:text-6xl font-bold text-white mb-4 bg-gradient-to-r from-cyan-400 via-blue-400 to-purple-400 bg-clip-text text-transparent">
+              QR Code Generator
+            </h1>
+            <p className="text-slate-400 text-lg">Generate QR codes for stock distribution management</p>
+            <div className="mt-2 flex justify-center gap-4 text-sm text-slate-500">
+              <span className="flex items-center gap-2">
+                <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                Secure Generation
+              </span>
+              <span>•</span>
+              <span className="flex items-center gap-2">
+                <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
+                Batch Processing
+              </span>
+            </div>
+          </div>
+
+          <div className="w-24"></div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          {/* Left Column - Input Forms */}
           <div className="space-y-6">
-            <div className="bg-white rounded-2xl shadow-lg p-6">
-              <h3 className="text-xl font-bold mb-4">Enter Distributor Unique Code</h3>
+            {/* Distributor Search Card */}
+            <div className="bg-slate-800 bg-opacity-50 rounded-3xl p-8 shadow-2xl backdrop-blur-sm border border-slate-700">
+              <h3 className="text-2xl font-bold text-white mb-6">Enter Distributor Code</h3>
 
-              <form onSubmit={handleSearch} className="space-y-4">
+              <form onSubmit={handleSearch} className="space-y-6">
                 <div>
-                  <label className="block text-sm">Distributor Code</label>
-                  <input value={distributorCode} onChange={(e)=>setDistributorCode(e.target.value.toUpperCase())} className="w-full border px-3 py-2 rounded" placeholder="D0001" />
+                  <label className="block text-sm font-medium text-slate-300 mb-3">
+                    Distributor Code
+                  </label>
+                  <input 
+                    value={distributorCode} 
+                    onChange={(e) => handleDistributorCodeChange(e.target.value)}
+                    className="w-full px-4 py-4 bg-slate-700 border-2 border-slate-600 rounded-2xl focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition duration-300 text-white placeholder-slate-400"
+                    placeholder="Enter distributor code (e.g., D0001)"
+                  />
                 </div>
 
-                <button type="submit" disabled={isLoading} className="bg-blue-600 text-white px-4 py-2 rounded">
-                  {isLoading ? 'Searching...' : 'Submit'}
+                <button 
+                  type="submit" 
+                  disabled={isSearching}
+                  className="w-full bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 disabled:from-slate-600 disabled:to-slate-700 text-white px-4 py-4 rounded-2xl transition duration-300 font-medium shadow-lg hover:shadow-xl disabled:shadow-none"
+                >
+                  {isSearching ? (
+                    <div className="flex items-center justify-center">
+                      <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-white mr-3"></div>
+                      Searching Distributor...
+                    </div>
+                  ) : (
+                    'Search Distributor'
+                  )}
                 </button>
               </form>
 
+              {/* QR Generation Section */}
               {selectedDistributor && (
-                <div className="mt-6 pt-6 border-t">
-                  <label className="block text-sm">No. of Packs</label>
-                  <div className="flex items-center gap-4 mt-2">
-                    <input type="number" min={1} value={numberOfPacks} onChange={(e)=>setNumberOfPacks(Math.max(1, parseInt(e.target.value)||1))} className="w-24 border px-2 py-1 rounded" />
-                    <button onClick={generateAndStoreQrCodes} className="bg-green-600 text-white px-4 py-2 rounded">{isLoading? 'Generating...':'Generate QR Codes'}</button>
+                <div className="mt-8 pt-8 border-t border-slate-600">
+                  <label className="block text-sm font-medium text-slate-300 mb-4">
+                    Number of Packs to Generate
+                  </label>
+                  <div className="flex items-center gap-4">
+                    <input 
+                      type="number" 
+                      min={1} 
+                      max={100}
+                      value={numberOfPacks} 
+                      onChange={(e) => setNumberOfPacks(Math.max(1, Math.min(100, parseInt(e.target.value) || 1)))}
+                      className="w-24 px-4 py-3 bg-slate-700 border-2 border-slate-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-white text-center"
+                    />
+                    <button 
+                      onClick={generateAndStoreQrCodes} 
+                      disabled={isLoading}
+                      className="flex-1 bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 disabled:from-slate-600 disabled:to-slate-700 text-white px-4 py-3 rounded-xl transition duration-300 font-medium shadow-lg hover:shadow-xl disabled:shadow-none"
+                    >
+                      {isLoading ? (
+                        <div className="flex items-center justify-center">
+                          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                          Generating QR Codes...
+                        </div>
+                      ) : (
+                        `Generate ${numberOfPacks} QR Code${numberOfPacks > 1 ? 's' : ''}`
+                      )}
+                    </button>
                   </div>
                 </div>
               )}
             </div>
 
+            {/* Distributor Information Card */}
             {selectedDistributor && (
-              <div className="bg-white rounded-2xl shadow-lg p-6">
-                <h3 className="text-xl font-bold mb-4">Distributor Information</h3>
-                <p className="font-semibold">{selectedDistributor.name} ({selectedDistributor.code})</p>
-                <p className="text-sm mt-2">{formatAddress(selectedDistributor)}</p>
-                <p className="text-sm mt-2">Mobile: {selectedDistributor.mobile}</p>
-                <p className="text-sm">Email: {selectedDistributor.email}</p>
-                <div className="pt-4 border-t mt-4">
-                  <p className="text-2xl font-bold text-blue-600">{selectedDistributor.currentStock}</p>
-                  <p className="text-sm text-gray-500">packs</p>
+              <div className="bg-slate-800 bg-opacity-50 rounded-3xl p-8 shadow-2xl backdrop-blur-sm border border-slate-700">
+                <h3 className="text-2xl font-bold text-white mb-6">Distributor Information</h3>
+                <div className="space-y-4">
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <p className="font-semibold text-xl text-white">{selectedDistributor.name}</p>
+                      <p className="text-cyan-400 font-medium text-lg">{selectedDistributor.code}</p>
+                    </div>
+                    <span className="bg-emerald-500 bg-opacity-20 text-emerald-400 text-xs px-3 py-1 rounded-full border border-emerald-500 border-opacity-30">Active</span>
+                  </div>
+                  
+                  {formatAddress(selectedDistributor) && (
+                    <div>
+                      <p className="text-sm text-slate-300">{formatAddress(selectedDistributor)}</p>
+                      {selectedDistributor.pin && <p className="text-sm text-slate-400 mt-1">PIN: {selectedDistributor.pin}</p>}
+                    </div>
+                  )}
+                  
+                  <div className="flex gap-6 text-sm">
+                    {selectedDistributor.mobile && (
+                      <div className="flex items-center gap-2 text-slate-300">
+                        <span className="text-cyan-400">📱</span>
+                        {selectedDistributor.mobile}
+                      </div>
+                    )}
+                    {selectedDistributor.email && (
+                      <div className="flex items-center gap-2 text-slate-300">
+                        <span className="text-cyan-400">✉️</span>
+                        {selectedDistributor.email}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Current Stock */}
+                  <div className="pt-6 border-t border-slate-600 mt-4">
+                    <div className="text-center">
+                      <p className="text-4xl font-bold text-cyan-400">{selectedDistributor.currentStock}</p>
+                      <p className="text-sm text-slate-400 mt-2">Current Stock (Packs)</p>
+                    </div>
+                  </div>
                 </div>
               </div>
             )}
           </div>
 
-          <div className="bg-white rounded-2xl shadow-lg p-6">
-            <div className="flex justify-between items-center mb-6">
-              <h3 className="text-xl font-bold">Generated QR Codes</h3>
+          {/* Right Column - QR Codes Display */}
+          <div className="bg-slate-800 bg-opacity-50 rounded-3xl p-8 shadow-2xl backdrop-blur-sm border border-slate-700">
+            <div className="flex justify-between items-center mb-8">
+              <h3 className="text-2xl font-bold text-white">Generated QR Codes</h3>
               {qrCodes.length > 0 && (
-                <div className="flex gap-2">
-                  <button onClick={handlePrint} className="bg-purple-600 text-white px-4 py-2 rounded">Print</button>
-                  <button onClick={handleReset} className="bg-gray-600 text-white px-4 py-2 rounded">Reset</button>
+                <div className="flex gap-3">
+                  <button 
+                    onClick={handlePrint} 
+                    className="bg-gradient-to-r from-purple-500 to-violet-600 hover:from-purple-600 hover:to-violet-700 text-white px-6 py-3 rounded-xl transition duration-300 font-medium shadow-lg hover:shadow-xl flex items-center"
+                  >
+                    <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                    </svg>
+                    Print
+                  </button>
+                  <button 
+                    onClick={handleReset} 
+                    className="bg-gradient-to-r from-slate-600 to-slate-700 hover:from-slate-700 hover:to-slate-800 text-white px-6 py-3 rounded-xl transition duration-300 font-medium shadow-lg hover:shadow-xl"
+                  >
+                    Reset
+                  </button>
                 </div>
               )}
             </div>
 
-            {error && <div className="mb-4 p-3 bg-red-50 text-red-700">{error}</div>}
-            {success && <div className="mb-4 p-3 bg-green-50 text-green-700">{success}</div>}
+            {/* Status Messages */}
+            {error && (
+              <div className="mb-6 p-4 bg-red-500 bg-opacity-20 border border-red-500 border-opacity-30 rounded-2xl flex items-center">
+                <svg className="w-5 h-5 text-red-400 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span className="text-red-300">{error}</span>
+              </div>
+            )}
+            
+            {success && (
+              <div className="mb-6 p-4 bg-emerald-500 bg-opacity-20 border border-emerald-500 border-opacity-30 rounded-2xl flex items-center">
+                <svg className="w-5 h-5 text-emerald-400 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span className="text-emerald-300">{success}</span>
+              </div>
+            )}
 
+            {/* QR Codes Grid */}
             {!qrCodes.length ? (
-              <div className="text-center py-12 text-gray-500">No QR codes generated yet</div>
+              <div className="text-center py-16">
+                <svg className="w-20 h-20 text-slate-600 mx-auto mb-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+                </svg>
+                <p className="text-slate-400 text-xl mb-3">No QR codes generated yet</p>
+                <p className="text-slate-500 text-sm">Search for a distributor and generate QR codes to see them here</p>
+              </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-h-[500px] overflow-y-auto p-2">
                 {qrCodes.map(q => (
-                  <div key={q.pack_number} className="border p-4 rounded text-center">
-                    <QRCodeSVG value={q.qr_content} size={150} includeMargin />
-                    <div className="mt-2 font-semibold">Pack {q.pack_number}</div>
-                    <div className="text-sm text-gray-500">{q.distributor_code}</div>
-                    <div className="text-xs text-gray-400">{new Date(q.generated_at).toLocaleString('en-GB')}</div>
+                  <div key={q.pack_number} className="bg-slate-700 bg-opacity-50 rounded-2xl p-6 text-center backdrop-blur-sm border border-slate-600 hover:border-cyan-500 transition duration-300 hover:shadow-lg">
+                    <div className="bg-slate-600 rounded-xl p-4 mb-4">
+                      <QRCodeSVG 
+                        value={q.qr_content} 
+                        size={140} 
+                        includeMargin 
+                        bgColor="#1e293b"
+                        fgColor="#ffffff"
+                      />
+                    </div>
+                    <div className="font-semibold text-white text-lg">Pack {q.pack_number}</div>
+                    <div className="text-sm text-cyan-400 font-medium mt-1">{q.distributor_code}</div>
+                    <div className="text-xs text-slate-400 mt-2">
+                      {new Date(q.generated_at).toLocaleString('en-GB')}
+                    </div>
                   </div>
                 ))}
               </div>
             )}
+
+            {/* Summary when QR codes are generated */}
+            {stockLabel && (
+              <div className="mt-8 pt-8 border-t border-slate-600">
+                <h4 className="font-semibold text-white text-lg mb-4">Generation Summary</h4>
+                <div className="grid grid-cols-2 gap-6 text-sm">
+                  <div>
+                    <span className="text-slate-400">Total Packs:</span>
+                    <p className="font-medium text-white text-lg">{stockLabel.total_packs}</p>
+                  </div>
+                  <div>
+                    <span className="text-slate-400">Generated On:</span>
+                    <p className="font-medium text-white text-lg">{new Date(stockLabel.generated_on).toLocaleString('en-GB')}</p>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
+        {/* Footer */}
+        <div className="mt-12 text-center">
+          <div className="inline-flex items-center bg-slate-800 bg-opacity-50 rounded-2xl px-8 py-4 shadow-lg backdrop-blur-sm border border-slate-700">
+            <div className="w-3 h-3 bg-green-500 rounded-full mr-4 animate-pulse shadow-lg shadow-green-500/50"></div>
+            <span className="text-sm font-medium text-white">
+              QR Generator v2.1 - Ready for production • {new Date().toLocaleDateString()}
+            </span>
+          </div>
+        </div>
       </div>
     </div>
   );
