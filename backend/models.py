@@ -94,7 +94,7 @@ class LabResult(Base):
     result = Column(Numeric(10, 2), nullable=False)
     time_ms = Column(Integer, nullable=False, doc="Test time in ms")
     created_at = Column(DateTime, server_default=func.current_timestamp())
-
+    code = Column(String(15), unique=True, index=True, nullable=True)
     lab = relationship("Entity", back_populates="lab_results")
 
 

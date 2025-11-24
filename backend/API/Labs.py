@@ -10,13 +10,9 @@ router = APIRouter(prefix="/labs",tags=["Labs"])
 def create_lab(
     lab:Schemas.LabCreate,
     db:Session = Depends(get_db),
-    current_user:models.Entity=Depends(get_current_user_payload)
+    
 ):
-    if current_user.role!="superadmin":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only distributor can create labs"
-        )
+    
     existing = db.query(models.Entity).filter(models.Entity.email==lab.email).first()
     if existing:
         raise HTTPException(
@@ -28,7 +24,7 @@ def create_lab(
         role="lab",
         name=lab.name,
         email=lab.email,
-        password=hash_password(lab.password),
+        
         mobile = lab.mobile,
         address1=lab.address1,
         address2=lab.address2,
