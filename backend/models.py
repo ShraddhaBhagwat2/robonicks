@@ -59,7 +59,11 @@ class Distributor(Base):
     otps = relationship("Otp", back_populates="distributor")
 
     # NEW: Reverse relationship for LabResult
-    lab_results = relationship("LabResult", back_populates="distributor")
+    lab_results = relationship(
+        "LabResult",
+        foreign_keys="LabResult.distributor_id",
+        back_populates="distributor"
+    )
 
 
 
@@ -94,20 +98,30 @@ class LabResult(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     date = Column(DateTime, default=datetime.utcnow)
 
-    lab_id = Column(Integer, ForeignKey("entities.id"), nullable=False, doc="Must be type = lab")
+    lab_id = Column(Integer, ForeignKey("entities.id"), nullable=False)
 
-    # NEW → Link LabResult to distributor
+    # 🔥 BOTH stored here ↓↓↓↓↓↓
     distributor_id = Column(Integer, ForeignKey("distributor.id"), nullable=True)
+    distributor_code = Column(String(15), ForeignKey("distributor.code"), nullable=True)
 
     result = Column(Numeric(10, 2), nullable=False)
     time_ms = Column(Integer, nullable=False)
     created_at = Column(DateTime, server_default=func.current_timestamp())
     code = Column(String(15), unique=True, index=True, nullable=True)
 
+    # Relationship to Lab (Entity)
     lab = relationship("Entity", back_populates="lab_results")
 
-    # NEW: Relationship to Distributor
-    distributor = relationship("Distributor", back_populates="lab_results")
+    # Relationship to Distributor → using ID
+    distributor = relationship("Distributor", foreign_keys=[distributor_id])
+
+    # Relationship to Distributor → using CODE (optional usage)
+    distributor_by_code = relationship(
+        "Distributor",
+        foreign_keys=[distributor_code],
+        primaryjoin="Distributor.code == LabResult.distributor_code",
+        viewonly=True
+    )
 
 
 class StockLog(Base):

@@ -8,40 +8,36 @@ router = APIRouter(prefix="/labs",tags=["Labs"])
 
 @router.post("/crt")
 def create_lab(
-    lab:Schemas.LabCreate,
-    db:Session = Depends(get_db),
-    
+    lab: Schemas.LabCreate,
+    db: Session = Depends(get_db),
 ):
-    
-    existing = db.query(models.Entity).filter(models.Entity.email==lab.email).first()
+    # check duplicate email
+    existing = db.query(models.Entity).filter(models.Entity.email == lab.email).first()
     if existing:
-        raise HTTPException(
-            status_code=400,
-            detail="Lab with this email already exist"
-        )
+        raise HTTPException(status_code=400, detail="Lab with this email already exist")
+
+    # create lab entity
     new_lab = models.Entity(
         type="lab",
         role="lab",
         name=lab.name,
         email=lab.email,
-        
-        mobile = lab.mobile,
+        mobile=lab.mobile,
         address1=lab.address1,
         address2=lab.address2,
         address3=lab.address3,
         address4=lab.address4,
         pin=lab.pin,
     )
+
     db.add(new_lab)
     db.commit()
     db.refresh(new_lab)
-    new_labs=models.LabResult(
-        code = lab.code
-    )
-    db.add(new_labs)
-    db.commit()
-    db.refresh(new_labs)
-    return {"message":"lab created","id":new_lab.id}
+
+    # ❗ NO LabResult creation here
+
+    return {"message": "lab created", "id": new_lab.id}
+
 
 @router.put("/upt/{lab_id}")
 def update_lab(
