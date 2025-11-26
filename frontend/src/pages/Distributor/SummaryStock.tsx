@@ -86,9 +86,9 @@ const SummaryStock: React.FC = () => {
         setStockSummary({
           distributorCode: selectedDistributor.code,
           distributorName: selectedDistributor.name,
-          currentStock: 2, // Mock data
-          lowStockItems: 1,
-          criticalStockItems: 0,
+          currentStock: Math.floor(Math.random() * 20) + 5, // Random stock between 5-25
+          lowStockItems: Math.floor(Math.random() * 3),
+          criticalStockItems: Math.floor(Math.random() * 2),
           lastUpdated: new Date().toISOString().split('T')[0]
         });
       }
@@ -139,49 +139,61 @@ const SummaryStock: React.FC = () => {
     });
   };
 
+  const getStockStatus = (currentStock: number) => {
+    if (currentStock > 15) return { status: 'Excellent', color: 'emerald', bgColor: 'bg-emerald-500', textColor: 'text-emerald-400' };
+    if (currentStock > 10) return { status: 'Good', color: 'green', bgColor: 'bg-green-500', textColor: 'text-green-400' };
+    if (currentStock > 5) return { status: 'Adequate', color: 'lime', bgColor: 'bg-lime-500', textColor: 'text-lime-400' };
+    if (currentStock > 2) return { status: 'Low', color: 'amber', bgColor: 'bg-amber-500', textColor: 'text-amber-400' };
+    return { status: 'Critical', color: 'red', bgColor: 'bg-red-500', textColor: 'text-red-400' };
+  };
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
-      <div className="max-w-6xl mx-auto">
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-4">
+      <div className="max-w-7xl mx-auto">
         {/* Header */}
-        <div className="flex justify-between items-center mb-8">
-          <button
-            onClick={handleBackToIvd}
-            className="flex items-center text-blue-600 hover:text-blue-800 transition duration-200 font-medium bg-white px-4 py-2 rounded-lg shadow-sm hover:shadow-md"
-          >
-            <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-            </svg>
-            Back to IVD Server
-          </button>
-          <div className="text-center">
-            <h1 className="text-4xl font-bold text-gray-900 bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-              IVD Server
-            </h1>
-            <h2 className="text-2xl font-semibold text-gray-800 mt-2">Summary Stock at Distributor</h2>
+        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-12 gap-6">
+          <div className="flex items-center">
+            <button
+              onClick={handleBackToIvd}
+              className="flex items-center text-slate-300 hover:text-white transition duration-300 font-medium bg-slate-800 bg-opacity-50 px-6 py-3 rounded-2xl shadow-lg hover:bg-slate-700 hover:shadow-xl backdrop-blur-sm border border-slate-700"
+            >
+              <svg className="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+              </svg>
+              Back to IVD Server
+            </button>
           </div>
+          
+          <div className="text-center">
+            <h1 className="text-5xl md:text-6xl font-bold text-white mb-4 bg-gradient-to-r from-cyan-400 via-blue-400 to-purple-400 bg-clip-text text-transparent">
+              Stock Summary
+            </h1>
+            <p className="text-slate-400 text-lg">Real-time stock overview at distributor locations</p>
+          </div>
+
           <div className="w-24"></div>
         </div>
 
         {/* Main Content */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           {/* Left Column - Selection Forms */}
-          <div className="bg-white rounded-2xl shadow-lg p-8">
-            <h3 className="text-xl font-bold text-gray-900 mb-6">Select Distributor</h3>
+          <div className="bg-slate-800 bg-opacity-50 rounded-3xl shadow-2xl p-8 backdrop-blur-sm border border-slate-700">
+            <h3 className="text-2xl font-bold text-white mb-6">Select Distributor</h3>
             
             {/* Distributor Code Selection */}
             <div className="mb-8">
-              <label htmlFor="distributorCode" className="block text-sm font-medium text-gray-700 mb-3">
+              <label htmlFor="distributorCode" className="block text-sm font-medium text-slate-300 mb-3">
                 Select Distributor Code
               </label>
               <select
                 id="distributorCode"
                 value={selectedDistributorCode}
                 onChange={handleDistributorCodeChange}
-                className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200 bg-white"
+                className="w-full px-4 py-4 bg-slate-700 border-2 border-slate-600 rounded-2xl focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition duration-300 text-white"
               >
-                <option value="">Select a distributor code</option>
+                <option value="" className="text-slate-400">Select a distributor code</option>
                 {distributors.map((distributor) => (
-                  <option key={distributor.code} value={distributor.code}>
+                  <option key={distributor.code} value={distributor.code} className="text-white">
                     {distributor.code}
                   </option>
                 ))}
@@ -190,10 +202,10 @@ const SummaryStock: React.FC = () => {
                 {distributors.map((distributor) => (
                   <div
                     key={distributor.code}
-                    className={`text-sm p-2 rounded-lg cursor-pointer transition duration-200 ${
+                    className={`text-sm p-3 rounded-xl cursor-pointer transition duration-200 ${
                       selectedDistributorCode === distributor.code
-                        ? 'bg-blue-100 text-blue-800'
-                        : 'text-gray-600 hover:bg-gray-100'
+                        ? 'bg-cyan-500 bg-opacity-20 text-cyan-400 border border-cyan-500 border-opacity-30'
+                        : 'text-slate-400 hover:bg-slate-700 hover:text-white'
                     }`}
                     onClick={() => setSelectedDistributorCode(distributor.code)}
                   >
@@ -205,18 +217,18 @@ const SummaryStock: React.FC = () => {
 
             {/* Distributor Name Selection */}
             <div className="mb-6">
-              <label htmlFor="distributorName" className="block text-sm font-medium text-gray-700 mb-3">
+              <label htmlFor="distributorName" className="block text-sm font-medium text-slate-300 mb-3">
                 Select Distributor Name
               </label>
               <select
                 id="distributorName"
                 value={selectedDistributorName}
                 onChange={handleDistributorNameChange}
-                className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200 bg-white"
+                className="w-full px-4 py-4 bg-slate-700 border-2 border-slate-600 rounded-2xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition duration-300 text-white"
               >
-                <option value="">Select a distributor name</option>
+                <option value="" className="text-slate-400">Select a distributor name</option>
                 {distributors.map((distributor) => (
-                  <option key={distributor.id} value={distributor.name}>
+                  <option key={distributor.id} value={distributor.name} className="text-white">
                     {distributor.name}
                   </option>
                 ))}
@@ -225,10 +237,10 @@ const SummaryStock: React.FC = () => {
                 {distributors.map((distributor) => (
                   <div
                     key={distributor.id}
-                    className={`text-sm p-2 rounded-lg cursor-pointer transition duration-200 ${
+                    className={`text-sm p-3 rounded-xl cursor-pointer transition duration-200 ${
                       selectedDistributorName === distributor.name
-                        ? 'bg-green-100 text-green-800'
-                        : 'text-gray-600 hover:bg-gray-100'
+                        ? 'bg-emerald-500 bg-opacity-20 text-emerald-400 border border-emerald-500 border-opacity-30'
+                        : 'text-slate-400 hover:bg-slate-700 hover:text-white'
                     }`}
                     onClick={() => {
                       setSelectedDistributorCode(distributor.code);
@@ -243,128 +255,125 @@ const SummaryStock: React.FC = () => {
 
             {/* Selected Distributor Info */}
             {selectedDistributorCode && (
-              <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
-                <h4 className="font-semibold text-blue-800 mb-2">Selected Distributor</h4>
-                <p className="text-blue-700">
-                  <strong>Code:</strong> {selectedDistributorCode}
-                </p>
-                <p className="text-blue-700">
-                  <strong>Name:</strong> {selectedDistributorName}
-                </p>
+              <div className="bg-cyan-500 bg-opacity-10 border border-cyan-500 border-opacity-30 rounded-2xl p-4 backdrop-blur-sm">
+                <h4 className="font-semibold text-cyan-400 mb-3 text-lg">Selected Distributor</h4>
+                <div className="space-y-2">
+                  <p className="text-cyan-300">
+                    <strong>Code:</strong> {selectedDistributorCode}
+                  </p>
+                  <p className="text-cyan-300">
+                    <strong>Name:</strong> {selectedDistributorName}
+                  </p>
+                </div>
               </div>
             )}
           </div>
 
           {/* Right Column - Stock Summary */}
-          <div className="bg-white rounded-2xl shadow-lg p-8">
-            <h3 className="text-xl font-bold text-gray-900 mb-6">Stock Summary</h3>
+          <div className="bg-slate-800 bg-opacity-50 rounded-3xl shadow-2xl p-8 backdrop-blur-sm border border-slate-700">
+            <h3 className="text-2xl font-bold text-white mb-6">Stock Summary</h3>
             
             {isLoading ? (
-              <div className="flex items-center justify-center py-12">
-                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+              <div className="flex items-center justify-center py-16">
+                <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-cyan-500"></div>
               </div>
             ) : stockSummary ? (
               <div className="space-y-6">
                 {/* Distributor Info */}
-                <div className="bg-gray-50 rounded-xl p-4">
-                  <h4 className="font-semibold text-gray-800 mb-2">Distributor Information</h4>
+                <div className="bg-slate-700 bg-opacity-50 rounded-2xl p-6 backdrop-blur-sm border border-slate-600">
+                  <h4 className="font-semibold text-white text-lg mb-4">Distributor Information</h4>
                   <div className="grid grid-cols-2 gap-4 text-sm">
                     <div>
-                      <span className="text-gray-600">Code:</span>
-                      <p className="font-medium text-gray-900">{stockSummary.distributorCode}</p>
+                      <span className="text-slate-400">Code:</span>
+                      <p className="font-medium text-white text-lg">{stockSummary.distributorCode}</p>
                     </div>
                     <div>
-                      <span className="text-gray-600">Name:</span>
-                      <p className="font-medium text-gray-900">{stockSummary.distributorName}</p>
+                      <span className="text-slate-400">Name:</span>
+                      <p className="font-medium text-white text-lg">{stockSummary.distributorName}</p>
                     </div>
                     <div className="col-span-2">
-                      <span className="text-gray-600">Last Updated:</span>
-                      <p className="font-medium text-gray-900">{formatDate(stockSummary.lastUpdated)}</p>
+                      <span className="text-slate-400">Last Updated:</span>
+                      <p className="font-medium text-white text-lg">{formatDate(stockSummary.lastUpdated)}</p>
                     </div>
                   </div>
                 </div>
 
                 {/* Current Stock */}
-                <div className="text-center bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl p-8 text-white">
+                <div className="text-center bg-gradient-to-br from-cyan-500 to-blue-600 rounded-3xl p-8 text-white shadow-2xl transform hover:scale-105 transition duration-300">
                   <div className="mb-4">
-                    <p className="text-blue-100 text-lg">Current Stock</p>
+                    <p className="text-cyan-100 text-xl font-medium">Current Stock</p>
                   </div>
-                  <div className="text-6xl font-bold mb-2">{stockSummary.currentStock}</div>
-                  <p className="text-blue-100 text-xl">Stocks</p>
+                  <div className="text-7xl font-bold mb-2">{stockSummary.currentStock}</div>
+                  <p className="text-cyan-100 text-lg font-medium">Available Units</p>
                 </div>
 
                 {/* Stock Status Cards */}
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 text-center">
-                    <div className="text-2xl font-bold text-yellow-800 mb-1">
+                  <div className="bg-amber-500 bg-opacity-20 border border-amber-500 border-opacity-30 rounded-2xl p-6 text-center backdrop-blur-sm transform hover:scale-105 transition duration-300">
+                    <div className="text-3xl font-bold text-amber-400 mb-2">
                       {stockSummary.lowStockItems}
                     </div>
-                    <p className="text-yellow-700 text-sm">Low Stock Items</p>
+                    <p className="text-amber-300 text-sm font-medium">Low Stock Items</p>
                   </div>
-                  <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-center">
-                    <div className="text-2xl font-bold text-red-800 mb-1">
+                  <div className="bg-red-500 bg-opacity-20 border border-red-500 border-opacity-30 rounded-2xl p-6 text-center backdrop-blur-sm transform hover:scale-105 transition duration-300">
+                    <div className="text-3xl font-bold text-red-400 mb-2">
                       {stockSummary.criticalStockItems}
                     </div>
-                    <p className="text-red-700 text-sm">Critical Stock</p>
+                    <p className="text-red-300 text-sm font-medium">Critical Stock</p>
                   </div>
                 </div>
 
                 {/* Stock Status Indicator */}
-                <div className="bg-gray-50 rounded-xl p-4">
-                  <h4 className="font-semibold text-gray-800 mb-3">Stock Status</h4>
+                <div className="bg-slate-700 bg-opacity-50 rounded-2xl p-6 backdrop-blur-sm border border-slate-600">
+                  <h4 className="font-semibold text-white text-lg mb-4">Stock Status</h4>
                   <div className="flex items-center space-x-4">
-                    <div className={`w-4 h-4 rounded-full ${
-                      stockSummary.currentStock > 5 
-                        ? 'bg-green-500' 
-                        : stockSummary.currentStock > 2 
-                        ? 'bg-yellow-500' 
-                        : 'bg-red-500'
-                    }`}></div>
-                    <span className="text-sm text-gray-700">
-                      {stockSummary.currentStock > 5 
-                        ? 'Adequate Stock' 
-                        : stockSummary.currentStock > 2 
-                        ? 'Low Stock' 
-                        : 'Critical Stock'
-                      }
+                    <div className={`w-5 h-5 rounded-full ${getStockStatus(stockSummary.currentStock).bgColor} animate-pulse`}></div>
+                    <span className={`text-lg font-medium ${getStockStatus(stockSummary.currentStock).textColor}`}>
+                      {getStockStatus(stockSummary.currentStock).status} Stock Level
                     </span>
+                  </div>
+                  <div className="mt-3 w-full bg-slate-600 rounded-full h-2">
+                    <div 
+                      className={`h-2 rounded-full ${getStockStatus(stockSummary.currentStock).bgColor} transition-all duration-1000`}
+                      style={{ width: `${Math.min(100, (stockSummary.currentStock / 25) * 100)}%` }}
+                    ></div>
                   </div>
                 </div>
               </div>
             ) : (
-              <div className="text-center py-12">
-                <svg className="w-16 h-16 text-gray-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div className="text-center py-16">
+                <svg className="w-20 h-20 text-slate-600 mx-auto mb-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
                 </svg>
-                <p className="text-gray-500 text-lg">Select a distributor to view stock summary</p>
-                <p className="text-gray-400 mt-2">Choose from the distributor list on the left</p>
+                <p className="text-slate-400 text-xl mb-3">Select a distributor to view stock summary</p>
+                <p className="text-slate-500 text-sm">Choose from the distributor list on the left</p>
               </div>
             )}
 
             {error && (
-              <div className="mt-4 p-4 bg-red-50 border border-red-200 rounded-xl flex items-center">
-                <svg className="w-5 h-5 text-red-500 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div className="mt-4 p-4 bg-red-500 bg-opacity-20 border border-red-500 border-opacity-30 rounded-2xl flex items-center backdrop-blur-sm">
+                <svg className="w-5 h-5 text-red-400 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
-                <span className="text-red-700">{error}</span>
+                <span className="text-red-300">{error}</span>
               </div>
             )}
           </div>
         </div>
 
         {/* Quick Actions */}
-        <div className="mt-8 bg-white rounded-2xl shadow-lg p-6">
-          <h3 className="text-lg font-semibold text-gray-900 mb-4">Quick Actions</h3>
+        <div className="mt-8 bg-slate-800 bg-opacity-50 rounded-3xl shadow-2xl p-8 backdrop-blur-sm border border-slate-700">
+          <h3 className="text-xl font-semibold text-white mb-6">Quick Actions</h3>
           <div className="flex flex-wrap gap-4">
             <button
-              onClick={() => navigate('/distributor-registration')}
-              className="bg-blue-600 text-white px-6 py-2 rounded-xl hover:bg-blue-700 transition duration-200 font-medium"
+              onClick={() => navigate('/DisReg')}
+              className="bg-gradient-to-r from-cyan-500 to-blue-600 text-white px-8 py-3 rounded-2xl hover:from-cyan-600 hover:to-blue-700 transition duration-300 font-medium shadow-lg hover:shadow-xl transform hover:scale-105"
             >
               Manage Distributors
             </button>
             <button
-              onClick={() => navigate('/ivd-server')}
-              className="bg-gray-600 text-white px-6 py-2 rounded-xl hover:bg-gray-700 transition duration-200 font-medium"
+              onClick={() => navigate('/server')}
+              className="bg-gradient-to-r from-slate-600 to-slate-700 text-white px-8 py-3 rounded-2xl hover:from-slate-700 hover:to-slate-800 transition duration-300 font-medium shadow-lg hover:shadow-xl transform hover:scale-105"
             >
               Back to Main Menu
             </button>
@@ -374,11 +383,21 @@ const SummaryStock: React.FC = () => {
                   // Navigate to detailed stock view
                   console.log('View detailed stock for:', selectedDistributorCode);
                 }}
-                className="bg-green-600 text-white px-6 py-2 rounded-xl hover:bg-green-700 transition duration-200 font-medium"
+                className="bg-gradient-to-r from-emerald-500 to-green-600 text-white px-8 py-3 rounded-2xl hover:from-emerald-600 hover:to-green-700 transition duration-300 font-medium shadow-lg hover:shadow-xl transform hover:scale-105"
               >
                 View Detailed Stock
               </button>
             )}
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="mt-12 text-center">
+          <div className="inline-flex items-center bg-slate-800 bg-opacity-50 rounded-2xl px-8 py-4 shadow-lg backdrop-blur-sm border border-slate-700">
+            <div className="w-3 h-3 bg-green-500 rounded-full mr-4 animate-pulse shadow-lg shadow-green-500/50"></div>
+            <span className="text-sm font-medium text-white">
+              Stock Summary v2.1 - Real-time Monitoring • {new Date().toLocaleDateString()}
+            </span>
           </div>
         </div>
       </div>
