@@ -88,8 +88,8 @@ class LabResult(Base):
     __tablename__ = "lab_results"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    date = Column(Date, nullable=False)
-    patient_id = Column(String(15), nullable=False, doc="Inline patient ID")
+    date = Column(DateTime, default=datetime.utcnow)
+    # patient_id = Column(String(15), nullable=False, doc="Inline patient ID")
     lab_id = Column(Integer, ForeignKey("entities.id"), nullable=False, doc="Must be type = lab")
     result = Column(Numeric(10, 2), nullable=False)
     time_ms = Column(Integer, nullable=False, doc="Test time in ms")

@@ -31,12 +31,16 @@ def create_lab(
         address3=lab.address3,
         address4=lab.address4,
         pin=lab.pin,
-        code=lab.code
     )
     db.add(new_lab)
     db.commit()
     db.refresh(new_lab)
-
+    new_labs=models.LabResult(
+        code = lab.code
+    )
+    db.add(new_labs)
+    db.commit()
+    db.refresh(new_labs)
     return {"message":"lab created","id":new_lab.id}
 
 @router.put("/upt/{lab_id}")
