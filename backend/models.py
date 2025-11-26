@@ -26,12 +26,12 @@ class Entity(Base):
     email = Column(String(100), unique=True, nullable=False)
     password = Column(String(255), nullable=True)
     name = Column(String(50), nullable=False)
-    mobile = Column(String(12))
+    mobile = Column(Integer(10))
     address1 = Column(String(20))
     address2 = Column(String(20))
     address3 = Column(String(20))
     address4 = Column(String(20))
-    pin = Column(String(10))
+    pin = Column(Integer(10))
     role = Column(String(20), nullable=False)
 
     parent_id = Column(Integer, ForeignKey("entities.id"))
@@ -51,12 +51,16 @@ class Distributor(Base):
     __tablename__ = "distributor"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    username = Column(String(50), nullable=False)  # distributor login/username
-    code = Column(String(15), unique=True, index=True, nullable=True)  # filled after insert
+    username = Column(String(50), nullable=False)
+    code = Column(String(15), unique=True, index=True, nullable=True)
     dist_id = Column(Integer, ForeignKey("entities.id"), nullable=False)
 
     dist = relationship("Entity", back_populates="distributor")
-    otps = relationship("Otp", back_populates="distributor")  # added reverse link
+    otps = relationship("Otp", back_populates="distributor")
+
+    # NEW: Reverse relationship for LabResult
+    lab_results = relationship("LabResult", back_populates="distributor")
+
 
 
 # Auto-generate distributor code after insert (D0001, D0002…)
@@ -89,13 +93,21 @@ class LabResult(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     date = Column(DateTime, default=datetime.utcnow)
-    # patient_id = Column(String(15), nullable=False, doc="Inline patient ID")
+
     lab_id = Column(Integer, ForeignKey("entities.id"), nullable=False, doc="Must be type = lab")
+
+    # NEW → Link LabResult to distributor
+    distributor_id = Column(Integer, ForeignKey("distributor.id"), nullable=True)
+
     result = Column(Numeric(10, 2), nullable=False)
-    time_ms = Column(Integer, nullable=False, doc="Test time in ms")
+    time_ms = Column(Integer, nullable=False)
     created_at = Column(DateTime, server_default=func.current_timestamp())
     code = Column(String(15), unique=True, index=True, nullable=True)
+
     lab = relationship("Entity", back_populates="lab_results")
+
+    # NEW: Relationship to Distributor
+    distributor = relationship("Distributor", back_populates="lab_results")
 
 
 class StockLog(Base):
