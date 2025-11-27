@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { QRCodeSVG } from "qrcode.react";
 import { createRoot } from "react-dom/client";
+import { jsPDF } from "jspdf";
 
 // Update this to match your backend base URL
 const API_BASE_URL = "https://robonik-project-production.up.railway.app";
@@ -50,6 +51,7 @@ const GenerateQrCode: React.FC = () => {
 
   const [isLoading, setIsLoading] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
+  const [isPrinting, setIsPrinting] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -233,10 +235,12 @@ const GenerateQrCode: React.FC = () => {
   // Helper to create printable card HTML
   const makeQRCardHtml = (pack: QrCodeData, imgDataUrl: string) => {
     return `
-      <div class="qr-card">
-        <div class="pack-title">📦 Pack ${pack.pack_number}</div>
-        <div class="qr-img"><img src="${imgDataUrl}" alt="QR Pack ${pack.pack_number}" /></div>
-        <div class="qr-meta">
+      <div class="qr-card" style="border: 2px solid #2c3e50; padding: 12px; border-radius: 10px; text-align: center; background: #fff; margin: 10px;">
+        <div class="pack-title" style="font-size: 18px; color: #c0392b; font-weight: 700; margin-bottom: 8px;">📦 Pack ${pack.pack_number}</div>
+        <div class="qr-img" style="padding: 6px; background: #f8f9fa; border-radius: 6px;">
+          <img src="${imgDataUrl}" alt="QR Pack ${pack.pack_number}" style="width: 200px; height: 200px; object-fit: contain;" />
+        </div>
+        <div class="qr-meta" style="margin-top: 10px; font-size: 13px; background: #eef6ff; padding: 8px; border-radius: 6px;">
           <div><strong>Distributor:</strong> ${pack.distributor_code}</div>
           <div><strong>Generated:</strong> ${new Date(pack.generated_at).toLocaleString('en-GB')}</div>
         </div>
@@ -244,23 +248,14 @@ const GenerateQrCode: React.FC = () => {
     `;
   };
 
-  // Print functionality
+  // Enhanced Print functionality with fallback
   const handlePrint = async () => {
     if (!selectedDistributor || qrCodes.length === 0) {
       setError("❌ No QR codes to print");
       return;
     }
 
-    const w = window.open("", "_blank", "noopener,noreferrer");
-    if (!w) {
-      setError("❌ Popup blocked. Please allow popups for this site.");
-      return;
-    }
-
-    w.document.write(`<html><body><h3 style="font-family:Arial">Preparing QR codes...</h3></body></html>`);
-    w.document.close();
-
-    setIsLoading(true);
+    setIsPrinting(true);
     setError("");
 
     try {
@@ -269,8 +264,8 @@ const GenerateQrCode: React.FC = () => {
       const rows: string[] = [];
       for (let i = 0; i < qrCodes.length; i += 2) {
         const left = makeQRCardHtml(qrCodes[i], images[i]);
-        const right = qrCodes[i + 1] ? makeQRCardHtml(qrCodes[i + 1], images[i + 1]) : `<div class="qr-card empty"></div>`;
-        rows.push(`<div class="qr-row">${left}${right}</div>`);
+        const right = qrCodes[i + 1] ? makeQRCardHtml(qrCodes[i + 1], images[i + 1]) : `<div class="qr-card empty" style="border: none; background: transparent;"></div>`;
+        rows.push(`<div class="qr-row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 18px;">${left}${right}</div>`);
       }
 
       const printHtml = `
@@ -280,43 +275,190 @@ const GenerateQrCode: React.FC = () => {
             <meta charset="utf-8" />
             <title>QR Codes - ${selectedDistributor.name}</title>
             <style>
-              body{font-family:Arial;margin:20px;color:#111}
-              .header{text-align:center;margin-bottom:12px}
-              .qr-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:18px}
-              .qr-card{border:2px solid #2c3e50;padding:12px;border-radius:10px;text-align:center;background:#fff}
-              .qr-card.empty{border:none;background:transparent}
-              .pack-title{font-size:18px;color:#c0392b;font-weight:700;margin-bottom:8px}
-              .qr-img{padding:6px;background:#f8f9fa;border-radius:6px}
-              .qr-img img{width:200px;height:200px;object-fit:contain}
-              .qr-meta{margin-top:10px;font-size:13px;background:#eef6ff;padding:8px;border-radius:6px}
-              @media print{body{margin:10mm}.qr-row{gap:8px}}
+              body { 
+                font-family: Arial, sans-serif; 
+                margin: 20px; 
+                color: #111;
+                background: #fff;
+              }
+              .header { 
+                text-align: center; 
+                margin-bottom: 20px;
+                padding-bottom: 15px;
+                border-bottom: 2px solid #2c3e50;
+              }
+              .footer {
+                text-align: center;
+                margin-top: 20px;
+                padding-top: 15px;
+                border-top: 1px solid #ccc;
+                font-size: 12px;
+                color: #666;
+              }
+              @media print {
+                body { margin: 10mm; }
+                .qr-row { gap: 8px; margin-bottom: 15px; }
+                .header { margin-bottom: 15px; }
+              }
             </style>
           </head>
           <body>
             <div class="header">
-              <h1>IVD SERVER — Stock Distribution</h1>
-              <div><small>Distributor: ${selectedDistributor.name} (${selectedDistributor.code})</small></div>
+              <h1 style="margin: 0 0 10px 0; color: #2c3e50;">IVD SERVER — Stock Distribution</h1>
+              <div style="font-size: 14px; color: #666;">
+                <strong>Distributor:</strong> ${selectedDistributor.name} (${selectedDistributor.code}) | 
+                <strong>Generated:</strong> ${new Date().toLocaleString('en-GB')} |
+                <strong>Total Packs:</strong> ${qrCodes.length}
+              </div>
             </div>
 
             <div class="grid">${rows.join('\n')}</div>
 
+            <div class="footer">
+              Generated by IVD Server System | ${new Date().toLocaleDateString('en-GB')}
+            </div>
+
             <script>
-              setTimeout(()=>{window.print(); setTimeout(()=>window.close(),700)},500);
+              // Auto-print and close
+              setTimeout(() => {
+                window.print();
+                setTimeout(() => {
+                  window.close();
+                }, 500);
+              }, 1000);
             </script>
           </body>
         </html>
       `;
 
-      w.document.open();
-      w.document.write(printHtml);
-      w.document.close();
+      // Try to open popup first
+      const printWindow = window.open("", "_blank", "width=800,height=600,scrollbars=yes");
+      
+      if (printWindow) {
+        // Popup opened successfully
+        printWindow.document.open();
+        printWindow.document.write(printHtml);
+        printWindow.document.close();
+        
+        // Focus on the print window
+        printWindow.focus();
+      } else {
+        // Popup blocked - create iframe as fallback
+        setSuccess("📄 Opening print dialog... If popup is blocked, check your browser's print dialog.");
+        
+        const iframe = document.createElement('iframe');
+        iframe.style.position = 'fixed';
+        iframe.style.right = '0';
+        iframe.style.bottom = '0';
+        iframe.style.width = '0';
+        iframe.style.height = '0';
+        iframe.style.border = 'none';
+        
+        document.body.appendChild(iframe);
+        
+        const iframeDoc = iframe.contentDocument || iframe.contentWindow?.document;
+        if (iframeDoc) {
+          iframeDoc.open();
+          iframeDoc.write(printHtml);
+          iframeDoc.close();
+          
+          setTimeout(() => {
+            iframe.contentWindow?.print();
+            setTimeout(() => {
+              document.body.removeChild(iframe);
+            }, 1000);
+          }, 500);
+        }
+      }
 
     } catch (err: any) {
       console.error(err);
       setError("❌ Failed to prepare printable QR codes");
-      w.close();
     } finally {
-      setIsLoading(false);
+      setIsPrinting(false);
+    }
+  };
+
+  // Download as PDF functionality
+  const handleDownloadPDF = async () => {
+    if (!selectedDistributor || qrCodes.length === 0) {
+      setError("❌ No QR codes to download");
+      return;
+    }
+
+    setIsPrinting(true);
+    setError("");
+
+    try {
+      const images = await Promise.all(qrCodes.map(q => generateQRDataUrl(q.qr_content, 200))); // Smaller for PDF
+
+      // Create new PDF instance
+      const pdf = new jsPDF();
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      
+      // Add header
+      pdf.setFontSize(16);
+      pdf.setTextColor(40, 40, 40);
+      pdf.text("IVD SERVER — Stock Distribution", pageWidth / 2, 20, { align: 'center' });
+      
+      pdf.setFontSize(10);
+      pdf.setTextColor(100, 100, 100);
+      pdf.text(`Distributor: ${selectedDistributor.name} (${selectedDistributor.code})`, 20, 35);
+      pdf.text(`Generated: ${new Date().toLocaleString('en-GB')} | Total Packs: ${qrCodes.length}`, 20, 42);
+      
+      let yPosition = 60;
+      const cardWidth = 80;
+      const cardHeight = 110;
+      const margin = 15;
+      
+      for (let i = 0; i < qrCodes.length; i++) {
+        // Check if we need a new page
+        if (yPosition + cardHeight > pageHeight - 20) {
+          pdf.addPage();
+          yPosition = 20;
+          
+          // Add header to new page
+          pdf.setFontSize(10);
+          pdf.setTextColor(100, 100, 100);
+          pdf.text(`Distributor: ${selectedDistributor.name} (${selectedDistributor.code}) - Page ${pdf.getNumberOfPages()}`, 20, 10);
+        }
+        
+        const xPosition = (i % 2 === 0) ? margin : pageWidth - cardWidth - margin;
+        
+        // Add QR code image
+        pdf.addImage(images[i], 'PNG', xPosition, yPosition, cardWidth, cardWidth);
+        
+        // Add pack info
+        pdf.setFontSize(9);
+        pdf.setTextColor(40, 40, 40);
+        pdf.text(`Pack ${qrCodes[i].pack_number}`, xPosition + cardWidth / 2, yPosition + cardWidth + 8, { align: 'center' });
+        
+        pdf.setFontSize(7);
+        pdf.setTextColor(100, 100, 100);
+        pdf.text(`Distributor: ${qrCodes[i].distributor_code}`, xPosition + cardWidth / 2, yPosition + cardWidth + 15, { align: 'center' });
+        pdf.text(new Date(qrCodes[i].generated_at).toLocaleDateString('en-GB'), xPosition + cardWidth / 2, yPosition + cardWidth + 20, { align: 'center' });
+        
+        // Move to next row after 2 items
+        if (i % 2 === 1) {
+          yPosition += cardHeight + 10;
+        }
+      }
+      
+      // Add footer to last page
+      pdf.setFontSize(8);
+      pdf.setTextColor(150, 150, 150);
+      pdf.text(`Generated by IVD Server System - ${new Date().toLocaleDateString('en-GB')}`, pageWidth / 2, pageHeight - 10, { align: 'center' });
+
+      // Download the PDF
+      pdf.save(`QR_Codes_${selectedDistributor.code}_${new Date().toISOString().split('T')[0]}.pdf`);
+      setSuccess("✅ PDF downloaded successfully!");
+
+    } catch (err: any) {
+      console.error(err);
+      setError("❌ Failed to generate PDF");
+    } finally {
+      setIsPrinting(false);
     }
   };
 
@@ -498,13 +640,24 @@ const GenerateQrCode: React.FC = () => {
               {qrCodes.length > 0 && (
                 <div className="flex gap-3">
                   <button 
-                    onClick={handlePrint} 
-                    className="bg-gradient-to-r from-purple-500 to-violet-600 hover:from-purple-600 hover:to-violet-700 text-white px-6 py-3 rounded-xl transition duration-300 font-medium shadow-lg hover:shadow-xl flex items-center"
+                    onClick={handlePrint}
+                    disabled={isPrinting}
+                    className="bg-gradient-to-r from-purple-500 to-violet-600 hover:from-purple-600 hover:to-violet-700 text-white px-6 py-3 rounded-xl transition duration-300 font-medium shadow-lg hover:shadow-xl flex items-center disabled:opacity-50"
                   >
                     <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
                     </svg>
-                    Print
+                    {isPrinting ? 'Preparing...' : 'Print'}
+                  </button>
+                  <button 
+                    onClick={handleDownloadPDF}
+                    disabled={isPrinting}
+                    className="bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white px-6 py-3 rounded-xl transition duration-300 font-medium shadow-lg hover:shadow-xl flex items-center disabled:opacity-50"
+                  >
+                    <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    {isPrinting ? 'Generating...' : 'Download PDF'}
                   </button>
                   <button 
                     onClick={handleReset} 
@@ -591,7 +744,7 @@ const GenerateQrCode: React.FC = () => {
           <div className="inline-flex items-center bg-slate-800 bg-opacity-50 rounded-2xl px-8 py-4 shadow-lg backdrop-blur-sm border border-slate-700">
             <div className="w-3 h-3 bg-green-500 rounded-full mr-4 animate-pulse shadow-lg shadow-green-500/50"></div>
             <span className="text-sm font-medium text-white">
-              QR Generator v2.1 - Ready for production • {new Date().toLocaleDateString()}
+              QR Generator v2.1 - Enhanced Print & PDF Export • {new Date().toLocaleDateString()}
             </span>
           </div>
         </div>
