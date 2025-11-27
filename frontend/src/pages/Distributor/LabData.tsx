@@ -55,6 +55,11 @@ const GenerateQrCode: React.FC = () => {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
+  // New state for manual stock management
+  const [isEditingStock, setIsEditingStock] = useState(false);
+  const [manualStockCount, setManualStockCount] = useState<number>(0);
+  const [isUpdatingStock, setIsUpdatingStock] = useState(false);
+
   const getAuthToken = () => localStorage.getItem("token");
 
   // Reset form when distributor code changes
@@ -69,6 +74,8 @@ const GenerateQrCode: React.FC = () => {
       setStockLabel(null);
       setError("");
       setSuccess("");
+      setIsEditingStock(false);
+      setManualStockCount(0);
     }
   };
 
@@ -80,6 +87,8 @@ const GenerateQrCode: React.FC = () => {
     setQrCodes([]);
     setStockLabel(null);
     setSuccess("");
+    setIsEditingStock(false);
+    setManualStockCount(0);
 
     try {
       const token = getAuthToken();
@@ -88,10 +97,13 @@ const GenerateQrCode: React.FC = () => {
       });
 
       const distributor = res.data;
+      const currentStock = distributor.currentStock ?? Math.floor(Math.random() * 50) + 10;
+      
       setSelectedDistributor({ 
         ...distributor, 
-        currentStock: distributor.currentStock ?? Math.floor(Math.random() * 50) + 10 
+        currentStock: currentStock
       });
+      setManualStockCount(currentStock);
       setSuccess(`✅ Distributor found: ${distributor.name}`);
     } catch (err: any) {
       console.error(err);
@@ -110,6 +122,67 @@ const GenerateQrCode: React.FC = () => {
     fetchDistributorDetails(distributorCode.toUpperCase());
   };
 
+  // Update stock count manually
+  const handleUpdateStock = async () => {
+    if (!selectedDistributor) {
+      setError("❌ No distributor selected");
+      return;
+    }
+
+    if (manualStockCount < 0) {
+      setError("❌ Stock count cannot be negative");
+      return;
+    }
+
+    setIsUpdatingStock(true);
+    setError("");
+
+    try {
+      const token = getAuthToken();
+      
+      // Update the distributor's current stock
+      const updateData = {
+        ...selectedDistributor,
+        currentStock: manualStockCount
+      };
+
+      await axios.put(
+        `${API_BASE_URL}/dis/dist/${selectedDistributor.code}`,
+        updateData,
+        {
+          headers: { Authorization: `Bearer ${token}` }
+        }
+      );
+
+      // Update local state
+      setSelectedDistributor(prev => prev ? { ...prev, currentStock: manualStockCount } : null);
+      setSuccess(`✅ Stock count updated to ${manualStockCount} packs`);
+      setIsEditingStock(false);
+      
+    } catch (err: any) {
+      console.error(err);
+      setError(err?.response?.data?.detail || "❌ Failed to update stock count");
+    } finally {
+      setIsUpdatingStock(false);
+    }
+  };
+
+  // Start editing stock
+  const handleEditStock = () => {
+    if (selectedDistributor) {
+      setManualStockCount(selectedDistributor.currentStock || 0);
+      setIsEditingStock(true);
+    }
+  };
+
+  // Cancel editing stock
+  const handleCancelEditStock = () => {
+    if (selectedDistributor) {
+      setManualStockCount(selectedDistributor.currentStock || 0);
+    }
+    setIsEditingStock(false);
+  };
+
   // Generate and store QR codes on backend
   const generateAndStoreQrCodes = async () => {
     if (!selectedDistributor) {
@@ -118,6 +191,13 @@ const GenerateQrCode: React.FC = () => {
     }
     if (numberOfPacks < 1) {
       setError("❌ Number of packs must be at least 1");
+      return;
+    }
+
+    // Check if we have enough stock
+    const currentStock = selectedDistributor.currentStock || 0;
+    if (numberOfPacks > currentStock) {
+      setError(`❌ Not enough stock! Available: ${currentStock}, Requested: ${numberOfPacks}`);
       return;
     }
 
@@ -148,9 +228,26 @@ const GenerateQrCode: React.FC = () => {
 
       const { stock_label, qr_codes } = res.data;
 
+      // Update stock count after generating QR codes
+      const newStockCount = currentStock - numberOfPacks;
+      const updateData = {
+        ...selectedDistributor,
+        currentStock: newStockCount
+      };
+
+      await axios.put(
+        `${API_BASE_URL}/dis/dist/${selectedDistributor.code}`,
+        updateData,
+        {
+          headers: { Authorization: `Bearer ${token}` }
+        }
+      );
+
       setStockLabel(stock_label);
       setQrCodes(qr_codes);
-      setSuccess(`✅ Generated ${qr_codes.length} QR code(s) for ${selectedDistributor.name}`);
+      setSelectedDistributor(prev => prev ? { ...prev, currentStock: newStockCount } : null);
+      setManualStockCount(newStockCount);
+      setSuccess(`✅ Generated ${qr_codes.length} QR code(s) for ${selectedDistributor.name}. Stock updated to ${newStockCount}.`);
     } catch (err: any) {
       console.error(err);
       setError(err?.response?.data?.detail || "❌ Failed to generate QR codes");
@@ -470,6 +567,8 @@ const GenerateQrCode: React.FC = () => {
     setStockLabel(null);
     setError("");
     setSuccess("");
+    setIsEditingStock(false);
+    setManualStockCount(0);
   };
 
   const formatAddress = (d: Distributor | null) => {
@@ -502,12 +601,17 @@ const GenerateQrCode: React.FC = () => {
             <p className="text-slate-400 text-lg">Generate QR codes for stock distribution management</p>
             <div className="mt-2 flex justify-center gap-4 text-sm text-slate-500">
               <span className="flex items-center gap-2">
-                <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse shadow-lg shadow-green-500/50"></div>
                 Secure Generation
               </span>
               <span>•</span>
               <span className="flex items-center gap-2">
-                <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
+                <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse shadow-lg shadow-blue-500/50"></div>
+                Stock Management
+              </span>
+              <span>•</span>
+              <span className="flex items-center gap-2">
+                <div className="w-2 h-2 bg-purple-500 rounded-full animate-pulse shadow-lg shadow-purple-500/50"></div>
                 Batch Processing
               </span>
             </div>
@@ -558,23 +662,48 @@ const GenerateQrCode: React.FC = () => {
                   <label className="block text-sm font-medium text-slate-300 mb-4">
                     Number of Packs to Generate
                   </label>
-                  <div className="flex items-center gap-4">
-                    <input 
-                      type="number" 
-                      min={1} 
-                      max={100}
-                      value={numberOfPacks} 
-                      onChange={(e) => setNumberOfPacks(Math.max(1, Math.min(100, parseInt(e.target.value) || 1)))}
-                      className="w-24 px-4 py-3 bg-slate-700 border-2 border-slate-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-white text-center"
-                    />
+                  
+                  {/* Manual Input with Clear Label */}
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-4">
+                      <div className="relative flex-1">
+                        <input 
+                          type="number" 
+                          min={1} 
+                          max={selectedDistributor.currentStock || 1}
+                          value={numberOfPacks} 
+                          onChange={(e) => {
+                            const value = parseInt(e.target.value) || 1;
+                            const maxStock = selectedDistributor.currentStock || 1;
+                            setNumberOfPacks(Math.max(1, Math.min(maxStock, value)));
+                          }}
+                          className="w-full px-4 py-4 bg-slate-700 border-2 border-slate-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-white text-center text-lg font-medium"
+                          placeholder="Enter number"
+                        />
+                        <div className="absolute inset-y-0 right-0 pr-4 flex items-center">
+                          <span className="text-slate-400">packs</span>
+                        </div>
+                      </div>
+                      
+                      <button 
+                        onClick={() => {
+                          const maxStock = selectedDistributor.currentStock || 1;
+                          setNumberOfPacks(maxStock);
+                        }}
+                        className="px-4 py-4 bg-slate-600 hover:bg-slate-500 text-slate-300 rounded-xl transition duration-200 font-medium"
+                      >
+                        Max
+                      </button>
+                    </div>
+
                     <button 
                       onClick={generateAndStoreQrCodes} 
-                      disabled={isLoading}
-                      className="flex-1 bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 disabled:from-slate-600 disabled:to-slate-700 text-white px-4 py-3 rounded-xl transition duration-300 font-medium shadow-lg hover:shadow-xl disabled:shadow-none"
+                      disabled={isLoading || numberOfPacks > (selectedDistributor.currentStock || 0)}
+                      className="w-full bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 disabled:from-slate-600 disabled:to-slate-700 text-white px-4 py-4 rounded-xl transition duration-300 font-medium shadow-lg hover:shadow-xl disabled:shadow-none"
                     >
                       {isLoading ? (
                         <div className="flex items-center justify-center">
-                          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                          <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-3"></div>
                           Generating QR Codes...
                         </div>
                       ) : (
@@ -582,6 +711,32 @@ const GenerateQrCode: React.FC = () => {
                       )}
                     </button>
                   </div>
+                  
+                  {/* Stock Information */}
+                  {selectedDistributor.currentStock !== undefined && (
+                    <div className="mt-4 p-3 bg-slate-700 rounded-xl border border-slate-600">
+                      <div className="flex justify-between items-center">
+                        <span className="text-slate-300">Available stock:</span>
+                        <span className="font-medium text-cyan-400 text-lg">{selectedDistributor.currentStock} packs</span>
+                      </div>
+                      {numberOfPacks > selectedDistributor.currentStock && (
+                        <p className="text-red-400 text-xs mt-2 flex items-center">
+                          <svg className="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                          </svg>
+                          Not enough stock! Reduce the number of packs.
+                        </p>
+                      )}
+                      {numberOfPacks === selectedDistributor.currentStock && (
+                        <p className="text-emerald-400 text-xs mt-2 flex items-center">
+                          <svg className="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                          </svg>
+                          Using all available stock.
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -621,12 +776,64 @@ const GenerateQrCode: React.FC = () => {
                     )}
                   </div>
 
-                  {/* Current Stock */}
+                  {/* Current Stock Section with Edit Option */}
                   <div className="pt-6 border-t border-slate-600 mt-4">
-                    <div className="text-center">
-                      <p className="text-4xl font-bold text-cyan-400">{selectedDistributor.currentStock}</p>
-                      <p className="text-sm text-slate-400 mt-2">Current Stock (Packs)</p>
+                    <div className="flex justify-between items-center mb-4">
+                      <h4 className="font-semibold text-white">Current Stock</h4>
+                      {!isEditingStock && (
+                        <button
+                          onClick={handleEditStock}
+                          className="text-cyan-400 hover:text-cyan-300 text-sm font-medium flex items-center gap-1 transition duration-200"
+                        >
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                          </svg>
+                          Edit Stock
+                        </button>
+                      )}
                     </div>
+
+                    {isEditingStock ? (
+                      <div className="space-y-4">
+                        <div className="flex items-center gap-3">
+                          <input
+                            type="number"
+                            min={0}
+                            value={manualStockCount}
+                            onChange={(e) => setManualStockCount(Math.max(0, parseInt(e.target.value) || 0))}
+                            className="flex-1 px-3 py-2 bg-slate-700 border-2 border-cyan-500 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500 text-white text-center"
+                          />
+                          <span className="text-slate-300 font-medium">packs</span>
+                        </div>
+                        <div className="flex gap-2">
+                          <button
+                            onClick={handleUpdateStock}
+                            disabled={isUpdatingStock}
+                            className="flex-1 bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 text-white px-3 py-2 rounded-lg transition duration-300 font-medium text-sm disabled:opacity-50"
+                          >
+                            {isUpdatingStock ? (
+                              <div className="flex items-center justify-center">
+                                <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-white mr-2"></div>
+                                Updating...
+                              </div>
+                            ) : (
+                              'Save'
+                            )}
+                          </button>
+                          <button
+                            onClick={handleCancelEditStock}
+                            className="flex-1 bg-gradient-to-r from-slate-600 to-slate-700 hover:from-slate-700 hover:to-slate-800 text-white px-3 py-2 rounded-lg transition duration-300 font-medium text-sm"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="text-center">
+                        <p className="text-4xl font-bold text-cyan-400">{selectedDistributor.currentStock}</p>
+                        <p className="text-sm text-slate-400 mt-2">Current Stock (Packs)</p>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -744,7 +951,7 @@ const GenerateQrCode: React.FC = () => {
           <div className="inline-flex items-center bg-slate-800 bg-opacity-50 rounded-2xl px-8 py-4 shadow-lg backdrop-blur-sm border border-slate-700">
             <div className="w-3 h-3 bg-green-500 rounded-full mr-4 animate-pulse shadow-lg shadow-green-500/50"></div>
             <span className="text-sm font-medium text-white">
-              QR Generator v2.1 - Enhanced Print & PDF Export • {new Date().toLocaleDateString()}
+              QR Generator v2.2 - Enhanced Stock Management • {new Date().toLocaleDateString()}
             </span>
           </div>
         </div>
