@@ -11,7 +11,7 @@ Base.metadata.create_all(bind=engine)
 app = FastAPI()
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["https://ivd-project.netlify.app","http://localhost:5173"],
+    allow_origins=["https://ivd-project.netlify.app","http://localhost:5173","https://robonik-project.vercel.app"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
