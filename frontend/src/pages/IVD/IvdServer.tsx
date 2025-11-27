@@ -97,7 +97,7 @@ const IvdServer: React.FC = () => {
         </svg>
       ),
       color: 'amber',
-      path: '/Summary'
+      path: '/Labdata'
     },
     {
       id: 'qr-generator',
@@ -109,7 +109,7 @@ const IvdServer: React.FC = () => {
         </svg>
       ),
       color: 'indigo',
-      path: '/qr-generator'
+      path: '/'
     },
     {
       id: 'communication',
