@@ -60,6 +60,7 @@ const DistributorRegistration: React.FC = () => {
   const [listSearchTerm, setListSearchTerm] = useState('');
   const [selectedDistributor, setSelectedDistributor] = useState('');
   const [showDropdown, setShowDropdown] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{[key: string]: string}>({});
 
   // Get auth token
   const getAuthToken = () => {
@@ -101,6 +102,68 @@ const DistributorRegistration: React.FC = () => {
     }, 3000);
   };
 
+  // Validate numeric fields
+  const validateNumericField = (fieldName: string, value: string): string => {
+    if (!value) return '';
+    
+    // Check if value contains only numbers
+    if (!/^\d+$/.test(value)) {
+      return `${fieldName} must contain only numbers`;
+    }
+    
+    // Additional validation for mobile number length
+    if (fieldName === 'Mobile Number' && value.length !== 10) {
+      return 'Mobile number must be exactly 10 digits';
+    }
+    
+    // Additional validation for PIN code length
+    if (fieldName === 'PIN Code' && value.length !== 6) {
+      return 'PIN code must be exactly 6 digits';
+    }
+    
+    return '';
+  };
+
+  // Handle input change with validation
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const { name, value } = e.target;
+    
+    // Clear field-specific error when user starts typing
+    if (fieldErrors[name]) {
+      setFieldErrors(prev => ({
+        ...prev,
+        [name]: ''
+      }));
+    }
+
+    // Special validation for numeric fields
+    if (name === 'mobile' || name === 'pin') {
+      // Allow only numbers
+      const numericValue = value.replace(/[^\d]/g, '');
+      
+      setFormData(prev => ({
+        ...prev,
+        [name]: numericValue
+      }));
+
+      // Validate the numeric field
+      const fieldName = name === 'mobile' ? 'Mobile Number' : 'PIN Code';
+      const error = validateNumericField(fieldName, numericValue);
+      
+      if (error) {
+        setFieldErrors(prev => ({
+          ...prev,
+          [name]: error
+        }));
+      }
+    } else {
+      setFormData(prev => ({
+        ...prev,
+        [name]: value
+      }));
+    }
+  };
+
   // Filter distributors based on search term for the list
   const filteredDistributors = distributors.filter(distributor =>
     distributor.code.toLowerCase().includes(listSearchTerm.toLowerCase()) ||
@@ -119,6 +182,7 @@ const DistributorRegistration: React.FC = () => {
     setShowAddForm(true);
     setError('');
     setSuccess('');
+    setFieldErrors({});
   };
 
   const handleEdit = () => {
@@ -130,6 +194,7 @@ const DistributorRegistration: React.FC = () => {
     setSearchResults([]);
     setShowSearchResults(false);
     setShowDropdown(false);
+    setFieldErrors({});
   };
 
   const handleSearchSubmit = async (e: React.FormEvent) => {
@@ -220,6 +285,7 @@ const DistributorRegistration: React.FC = () => {
     setShowEditForm(true);
     setSearchResults([]);
     setShowSearchResults(false);
+    setFieldErrors({});
   };
 
   const handleDropdownSelect = (distributor: Distributor) => {
@@ -248,10 +314,55 @@ const DistributorRegistration: React.FC = () => {
     setSearchResults([]);
     setShowSearchResults(false);
     setShowDropdown(false);
+    setFieldErrors({});
+  };
+
+  // Validate form before submission
+  const validateForm = (): boolean => {
+    const errors: {[key: string]: string} = {};
+
+    // Validate mobile number
+    const mobileError = validateNumericField('Mobile Number', formData.mobile);
+    if (mobileError) {
+      errors.mobile = mobileError;
+    }
+
+    // Validate PIN code
+    const pinError = validateNumericField('PIN Code', formData.pin);
+    if (pinError) {
+      errors.pin = pinError;
+    }
+
+    // Check required fields
+    if (!formData.name.trim()) {
+      errors.name = 'Name is required';
+    }
+    if (!formData.email.trim()) {
+      errors.email = 'Email is required';
+    }
+    if (!formData.mobile.trim()) {
+      errors.mobile = 'Mobile number is required';
+    }
+    if (!formData.address1.trim()) {
+      errors.address1 = 'Address line 1 is required';
+    }
+    if (!formData.pin.trim()) {
+      errors.pin = 'PIN code is required';
+    }
+
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
   };
 
   const handleFormSubmit = async (e: React.FormEvent, isEdit: boolean) => {
     e.preventDefault();
+    
+    // Validate form before submission
+    if (!validateForm()) {
+      showError('Please fix the validation errors before submitting');
+      return;
+    }
+
     setIsLoading(true);
     setError('');
     setSuccess('');
@@ -297,6 +408,7 @@ const DistributorRegistration: React.FC = () => {
         setEditingDistributor(null);
         setSearchValue('');
         setSelectedDistributor('');
+        setFieldErrors({});
       }, 2000);
 
     } catch (error: any) {
@@ -355,14 +467,6 @@ const DistributorRegistration: React.FC = () => {
     }
   };
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: value
-    }));
-  };
-
   const resetForms = () => {
     setShowAddForm(false);
     setShowEditSearchPopup(false);
@@ -384,6 +488,7 @@ const DistributorRegistration: React.FC = () => {
     });
     setEditingDistributor(null);
     setError('');
+    setFieldErrors({});
   };
 
   const handleBackToIvd = () => {
@@ -761,9 +866,19 @@ const DistributorRegistration: React.FC = () => {
                       value={formData.name}
                       onChange={handleInputChange}
                       required
-                      className="w-full px-4 py-3 bg-slate-700 border-2 border-slate-600 rounded-2xl focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition duration-300 text-white placeholder-slate-400"
+                      className={`w-full px-4 py-3 bg-slate-700 border-2 rounded-2xl focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition duration-300 text-white placeholder-slate-400 ${
+                        fieldErrors.name ? 'border-red-500' : 'border-slate-600'
+                      }`}
                       placeholder="Enter full name"
                     />
+                    {fieldErrors.name && (
+                      <p className="text-red-400 text-sm mt-1 flex items-center">
+                        <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        {fieldErrors.name}
+                      </p>
+                    )}
                   </div>
 
                   <div className="space-y-2">
@@ -777,9 +892,19 @@ const DistributorRegistration: React.FC = () => {
                       value={formData.email}
                       onChange={handleInputChange}
                       required
-                      className="w-full px-4 py-3 bg-slate-700 border-2 border-slate-600 rounded-2xl focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition duration-300 text-white placeholder-slate-400"
+                      className={`w-full px-4 py-3 bg-slate-700 border-2 rounded-2xl focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition duration-300 text-white placeholder-slate-400 ${
+                        fieldErrors.email ? 'border-red-500' : 'border-slate-600'
+                      }`}
                       placeholder="Enter email address"
                     />
+                    {fieldErrors.email && (
+                      <p className="text-red-400 text-sm mt-1 flex items-center">
+                        <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        {fieldErrors.email}
+                      </p>
+                    )}
                   </div>
 
                   <div className="space-y-2">
@@ -793,9 +918,23 @@ const DistributorRegistration: React.FC = () => {
                       value={formData.mobile}
                       onChange={handleInputChange}
                       required
-                      className="w-full px-4 py-3 bg-slate-700 border-2 border-slate-600 rounded-2xl focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition duration-300 text-white placeholder-slate-400"
-                      placeholder="Enter mobile number"
+                      maxLength={10}
+                      className={`w-full px-4 py-3 bg-slate-700 border-2 rounded-2xl focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition duration-300 text-white placeholder-slate-400 ${
+                        fieldErrors.mobile ? 'border-red-500' : 'border-slate-600'
+                      }`}
+                      placeholder="Enter 10-digit mobile number"
                     />
+                    {fieldErrors.mobile && (
+                      <p className="text-red-400 text-sm mt-1 flex items-center">
+                        <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        {fieldErrors.mobile}
+                      </p>
+                    )}
+                    <p className="text-slate-400 text-xs">
+                      Only numbers allowed. Must be exactly 10 digits.
+                    </p>
                   </div>
                 </div>
 
@@ -810,9 +949,19 @@ const DistributorRegistration: React.FC = () => {
                     value={formData.address1}
                     onChange={handleInputChange}
                     required
-                    className="w-full px-4 py-3 bg-slate-700 border-2 border-slate-600 rounded-2xl focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition duration-300 text-white placeholder-slate-400"
+                    className={`w-full px-4 py-3 bg-slate-700 border-2 rounded-2xl focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition duration-300 text-white placeholder-slate-400 ${
+                      fieldErrors.address1 ? 'border-red-500' : 'border-slate-600'
+                    }`}
                     placeholder="Enter primary address"
                   />
+                  {fieldErrors.address1 && (
+                    <p className="text-red-400 text-sm mt-1 flex items-center">
+                      <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                      {fieldErrors.address1}
+                    </p>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -873,9 +1022,23 @@ const DistributorRegistration: React.FC = () => {
                     value={formData.pin}
                     onChange={handleInputChange}
                     required
-                    className="w-full px-4 py-3 bg-slate-700 border-2 border-slate-600 rounded-2xl focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition duration-300 text-white placeholder-slate-400"
-                    placeholder="Enter PIN code"
+                    maxLength={6}
+                    className={`w-full px-4 py-3 bg-slate-700 border-2 rounded-2xl focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition duration-300 text-white placeholder-slate-400 ${
+                      fieldErrors.pin ? 'border-red-500' : 'border-slate-600'
+                    }`}
+                    placeholder="Enter 6-digit PIN code"
                   />
+                  {fieldErrors.pin && (
+                    <p className="text-red-400 text-sm mt-1 flex items-center">
+                      <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                      {fieldErrors.pin}
+                    </p>
+                  )}
+                  <p className="text-slate-400 text-xs">
+                    Only numbers allowed. Must be exactly 6 digits.
+                  </p>
                 </div>
 
                 <div className="flex space-x-4 pt-4">
