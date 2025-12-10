@@ -10,6 +10,7 @@ import SummaryStock from './pages/Distributor/SummaryStock';
 import GenerateQrCode from './pages/Distributor/LabData';
 import IvdServerDashboard from './pages/Lab/LabDash';
 import SummaryAllApp from './pages/Lab/LabDash';
+import Stock from './pages/Distributor/Stock';
 
 function App() {
   return (
@@ -24,6 +25,7 @@ function App() {
           <Route path="/Labdata" element={<GenerateQrCode/>}/>
           <Route path="/" element={<Navigate to="/login" replace />} />
           <Route path="/labdash" element={<SummaryAllApp/>}/>
+          <Route path="/stock" element={<Stock/>}/>
         </Routes>
       </div>
     </Router>
