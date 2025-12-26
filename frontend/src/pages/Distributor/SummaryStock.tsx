@@ -4,7 +4,7 @@ import axios from 'axios';
 
 // API Configuration - Easy to change
 const API_CONFIG = {
-  BASE_URL: 'https://robonik-project-production.up.railway.app',
+  BASE_URL: ' http://127.0.0.1:8000',
   ENDPOINTS: {
     DISTRIBUTORS: '/dis/distributors',
     STOCK_SUMMARY: '/dis/stock-summary'

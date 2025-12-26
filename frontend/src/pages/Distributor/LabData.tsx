@@ -6,7 +6,7 @@ import { createRoot } from "react-dom/client";
 import { jsPDF } from "jspdf";
 
 // Update this to match your backend base URL
-const API_BASE_URL = "https://robonik-project-production.up.railway.app";
+const API_BASE_URL = "http://127.0.0.1:8000";
 
 // Types
 interface Distributor {
@@ -45,7 +45,7 @@ const GenerateQrCode: React.FC = () => {
 
   const [distributorCode, setDistributorCode] = useState("");
   const [selectedDistributor, setSelectedDistributor] = useState<Distributor | null>(null);
-  const [numberOfPacks, setNumberOfPacks] = useState<number>(1);
+  const [numberOfPacks, setNumberOfPacks] = useState<string>("1");
   const [qrCodes, setQrCodes] = useState<QrCodeData[]>([]);
   const [stockLabel, setStockLabel] = useState<StockLabel | null>(null);
 
@@ -57,7 +57,7 @@ const GenerateQrCode: React.FC = () => {
 
   // New state for manual stock management
   const [isEditingStock, setIsEditingStock] = useState(false);
-  const [manualStockCount, setManualStockCount] = useState<number>(0);
+  const [manualStockCount, setManualStockCount] = useState<string>("0");
   const [isUpdatingStock, setIsUpdatingStock] = useState(false);
 
   const getAuthToken = () => localStorage.getItem("token");
@@ -75,7 +75,7 @@ const GenerateQrCode: React.FC = () => {
       setError("");
       setSuccess("");
       setIsEditingStock(false);
-      setManualStockCount(0);
+      setManualStockCount("0");
     }
   };
 
@@ -88,7 +88,7 @@ const GenerateQrCode: React.FC = () => {
     setStockLabel(null);
     setSuccess("");
     setIsEditingStock(false);
-    setManualStockCount(0);
+    setManualStockCount("0");
 
     try {
       const token = getAuthToken();
@@ -97,13 +97,13 @@ const GenerateQrCode: React.FC = () => {
       });
 
       const distributor = res.data;
-      const currentStock = distributor.currentStock ?? Math.floor(Math.random() * 50) + 10;
+      const currentStock = distributor.currentStock ?? 0;
       
       setSelectedDistributor({ 
         ...distributor, 
         currentStock: currentStock
       });
-      setManualStockCount(currentStock);
+      setManualStockCount(currentStock.toString());
       setSuccess(`✅ Distributor found: ${distributor.name}`);
     } catch (err: any) {
       console.error(err);
@@ -122,6 +122,23 @@ const GenerateQrCode: React.FC = () => {
     fetchDistributorDetails(distributorCode.toUpperCase());
   };
 
+  // Validate and parse integer input with max limit of 99
+  const validateIntegerInput = (value: string, max?: number): number | null => {
+    if (value.trim() === "") return null;
+    
+    // Remove any non-digit characters
+    const cleanValue = value.replace(/[^\d]/g, '');
+    if (cleanValue === "") return null;
+    
+    const intValue = parseInt(cleanValue, 10);
+    if (isNaN(intValue) || intValue < 1) return null;
+    
+    // Add max limit check (default 99 for packs)
+    if (max !== undefined && intValue > max) return null;
+    
+    return intValue;
+  };
+
   // Update stock count manually
   const handleUpdateStock = async () => {
     if (!selectedDistributor) {
@@ -129,8 +146,9 @@ const GenerateQrCode: React.FC = () => {
       return;
     }
 
-    if (manualStockCount < 0) {
-      setError("❌ Stock count cannot be negative");
+    const stockValue = validateIntegerInput(manualStockCount);
+    if (stockValue === null) {
+      setError("❌ Please enter a valid positive integer for stock count");
       return;
     }
 
@@ -143,7 +161,7 @@ const GenerateQrCode: React.FC = () => {
       // Update the distributor's current stock
       const updateData = {
         ...selectedDistributor,
-        currentStock: manualStockCount
+        currentStock: stockValue
       };
 
       await axios.put(
@@ -155,8 +173,8 @@ const GenerateQrCode: React.FC = () => {
       );
 
       // Update local state
-      setSelectedDistributor(prev => prev ? { ...prev, currentStock: manualStockCount } : null);
-      setSuccess(`✅ Stock count updated to ${manualStockCount} packs`);
+      setSelectedDistributor(prev => prev ? { ...prev, currentStock: stockValue } : null);
+      setSuccess(`✅ Stock count updated to ${stockValue} packs`);
       setIsEditingStock(false);
       
     } catch (err: any) {
@@ -170,7 +188,7 @@ const GenerateQrCode: React.FC = () => {
   // Start editing stock
   const handleEditStock = () => {
     if (selectedDistributor) {
-      setManualStockCount(selectedDistributor.currentStock || 0);
+      setManualStockCount((selectedDistributor.currentStock || 0).toString());
       setIsEditingStock(true);
     }
   };
@@ -178,7 +196,7 @@ const GenerateQrCode: React.FC = () => {
   // Cancel editing stock
   const handleCancelEditStock = () => {
     if (selectedDistributor) {
-      setManualStockCount(selectedDistributor.currentStock || 0);
+      setManualStockCount((selectedDistributor.currentStock || 0).toString());
     }
     setIsEditingStock(false);
   };
@@ -189,17 +207,16 @@ const GenerateQrCode: React.FC = () => {
       setError("❌ Please select a distributor first");
       return;
     }
-    if (numberOfPacks < 1) {
-      setError("❌ Number of packs must be at least 1");
+    
+    // Validate with max limit of 99
+    const packsValue = validateIntegerInput(numberOfPacks, 99);
+    if (packsValue === null) {
+      setError("❌ Number of packs must be between 1 and 99");
       return;
     }
 
-    // Check if we have enough stock
-    const currentStock = selectedDistributor.currentStock || 0;
-    if (numberOfPacks > currentStock) {
-      setError(`❌ Not enough stock! Available: ${currentStock}, Requested: ${numberOfPacks}`);
-      return;
-    }
+    // UNLIMITED STOCK - No stock check required
+    // Simply generate the requested number of QR codes
 
     setIsLoading(true);
     setError("");
@@ -212,8 +229,8 @@ const GenerateQrCode: React.FC = () => {
       const payload = {
         distributor_code: selectedDistributor.code,
         distributor_name: selectedDistributor.name,
-        total_packs: numberOfPacks,
-        packs: Array.from({ length: numberOfPacks }, (_, i) => ({
+        total_packs: packsValue,
+        packs: Array.from({ length: packsValue }, (_, i) => ({
           pack_number: i + 1,
           distributor_code: selectedDistributor.code,
           distributor_name: selectedDistributor.name,
@@ -222,32 +239,18 @@ const GenerateQrCode: React.FC = () => {
         }))
       };
 
-      const res = await axios.post(`${API_BASE_URL}/stock/generate-qr-codes`, payload, {
+      const res = await axios.post(`${API_BASE_URL}/qr/generate-qr-codes`, payload, {
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }
       });
 
       const { stock_label, qr_codes } = res.data;
 
-      // Update stock count after generating QR codes
-      const newStockCount = currentStock - numberOfPacks;
-      const updateData = {
-        ...selectedDistributor,
-        currentStock: newStockCount
-      };
-
-      await axios.put(
-        `${API_BASE_URL}/dis/dist/${selectedDistributor.code}`,
-        updateData,
-        {
-          headers: { Authorization: `Bearer ${token}` }
-        }
-      );
+      // NO NEED TO UPDATE STOCK COUNT - STOCK IS UNLIMITED
+      // Just update the UI with the generated QR codes
 
       setStockLabel(stock_label);
       setQrCodes(qr_codes);
-      setSelectedDistributor(prev => prev ? { ...prev, currentStock: newStockCount } : null);
-      setManualStockCount(newStockCount);
-      setSuccess(`✅ Generated ${qr_codes.length} QR code(s) for ${selectedDistributor.name}. Stock updated to ${newStockCount}.`);
+      setSuccess(`✅ Generated ${qr_codes.length} QR code(s) for ${selectedDistributor.name}`);
     } catch (err: any) {
       console.error(err);
       setError(err?.response?.data?.detail || "❌ Failed to generate QR codes");
@@ -385,7 +388,7 @@ const GenerateQrCode: React.FC = () => {
                 border-bottom: 2px solid #2c3e50;
               }
               .footer {
-                text-align: center;
+                text-align: center,
                 margin-top: 20px;
                 padding-top: 15px;
                 border-top: 1px solid #ccc;
@@ -476,7 +479,7 @@ const GenerateQrCode: React.FC = () => {
     }
   };
 
-  // Download as PDF functionality
+  // Download as PDF functionality with optimized layout - 4 QR codes per page
   const handleDownloadPDF = async () => {
     if (!selectedDistributor || qrCodes.length === 0) {
       setError("❌ No QR codes to download");
@@ -487,69 +490,106 @@ const GenerateQrCode: React.FC = () => {
     setError("");
 
     try {
-      const images = await Promise.all(qrCodes.map(q => generateQRDataUrl(q.qr_content, 200))); // Smaller for PDF
+      const images = await Promise.all(qrCodes.map(q => generateQRDataUrl(q.qr_content, 180))); // Adjusted size for better fit
 
-      // Create new PDF instance
+      // Create new PDF instance with A4 dimensions (210x297 mm)
       const pdf = new jsPDF();
       const pageWidth = pdf.internal.pageSize.getWidth();
       const pageHeight = pdf.internal.pageSize.getHeight();
       
-      // Add header
-      pdf.setFontSize(16);
-      pdf.setTextColor(40, 40, 40);
-      pdf.text("IVD SERVER — Stock Distribution", pageWidth / 2, 20, { align: 'center' });
+      // Fixed parameters for 4 QR codes per page (2x2 grid)
+      const qrSize = 60; // Size of each QR code
+      const margin = 15; // Page margin
+      const gap = 10; // Gap between QR codes
+      const cardsPerRow = 2;
+      const cardsPerPage = 4;
+      const cardWidth = (pageWidth - 2 * margin - gap) / cardsPerRow;
+      const cardHeight = qrSize + 25; // QR code + text space
       
-      pdf.setFontSize(10);
-      pdf.setTextColor(100, 100, 100);
-      pdf.text(`Distributor: ${selectedDistributor.name} (${selectedDistributor.code})`, 20, 35);
-      pdf.text(`Generated: ${new Date().toLocaleString('en-GB')} | Total Packs: ${qrCodes.length}`, 20, 42);
-      
-      let yPosition = 60;
-      const cardWidth = 80;
-      const cardHeight = 110;
-      const margin = 15;
-      
-      for (let i = 0; i < qrCodes.length; i++) {
-        // Check if we need a new page
-        if (yPosition + cardHeight > pageHeight - 20) {
-          pdf.addPage();
-          yPosition = 20;
+      // Calculate positions for 2x2 grid
+      const qrPositions = [
+        { x: margin, y: 50 },                    // Top-left
+        { x: margin + cardWidth + gap, y: 50 },   // Top-right
+        { x: margin, y: 50 + cardHeight + gap },  // Bottom-left
+        { x: margin + cardWidth + gap, y: 50 + cardHeight + gap } // Bottom-right
+      ];
+
+      let currentPage = 0;
+      let qrIndex = 0;
+      let qrOnCurrentPage = 0;
+
+      // Process all QR codes
+      while (qrIndex < qrCodes.length) {
+        // If we're starting a new page, add header and reset counter
+        if (qrOnCurrentPage === 0) {
+          // Add page header with distributor info
+          pdf.setFontSize(16);
+          pdf.setTextColor(40, 40, 40);
+          pdf.text("IVD SERVER — Stock Distribution", pageWidth / 2, 15, { align: 'center' });
           
-          // Add header to new page
           pdf.setFontSize(10);
           pdf.setTextColor(100, 100, 100);
-          pdf.text(`Distributor: ${selectedDistributor.name} (${selectedDistributor.code}) - Page ${pdf.getNumberOfPages()}`, 20, 10);
+          pdf.text(`Distributor: ${selectedDistributor.name} (${selectedDistributor.code})`, margin, 30);
+          pdf.text(`Generated: ${new Date().toLocaleString('en-GB')} | Total Packs: ${qrCodes.length}`, margin, 37);
+          
+          // Add a subtle separator line
+          pdf.setDrawColor(200, 200, 200);
+          pdf.line(margin, 42, pageWidth - margin, 42);
         }
-        
-        const xPosition = (i % 2 === 0) ? margin : pageWidth - cardWidth - margin;
+
+        // Get position for current QR code
+        const posIndex = qrOnCurrentPage % cardsPerPage;
+        const position = qrPositions[posIndex];
         
         // Add QR code image
-        pdf.addImage(images[i], 'PNG', xPosition, yPosition, cardWidth, cardWidth);
+        pdf.addImage(images[qrIndex], 'PNG', position.x, position.y, qrSize, qrSize);
         
-        // Add pack info
+        // Add pack information below QR code
         pdf.setFontSize(9);
         pdf.setTextColor(40, 40, 40);
-        pdf.text(`Pack ${qrCodes[i].pack_number}`, xPosition + cardWidth / 2, yPosition + cardWidth + 8, { align: 'center' });
+        const packText = `Pack ${qrCodes[qrIndex].pack_number}`;
+        pdf.text(packText, position.x + qrSize / 2, position.y + qrSize + 8, { align: 'center' });
         
         pdf.setFontSize(7);
         pdf.setTextColor(100, 100, 100);
-        pdf.text(`Distributor: ${qrCodes[i].distributor_code}`, xPosition + cardWidth / 2, yPosition + cardWidth + 15, { align: 'center' });
-        pdf.text(new Date(qrCodes[i].generated_at).toLocaleDateString('en-GB'), xPosition + cardWidth / 2, yPosition + cardWidth + 20, { align: 'center' });
+        const distributorText = `Dist: ${qrCodes[qrIndex].distributor_code}`;
+        pdf.text(distributorText, position.x + qrSize / 2, position.y + qrSize + 13, { align: 'center' });
         
-        // Move to next row after 2 items
-        if (i % 2 === 1) {
-          yPosition += cardHeight + 10;
+        const dateText = new Date(qrCodes[qrIndex].generated_at).toLocaleDateString('en-GB');
+        pdf.text(dateText, position.x + qrSize / 2, position.y + qrSize + 18, { align: 'center' });
+        
+        // Add a border around each QR card
+        pdf.setDrawColor(220, 220, 220);
+        pdf.setLineWidth(0.5);
+        pdf.roundedRect(position.x - 3, position.y - 3, qrSize + 6, cardHeight, 2, 2);
+        
+        // Move to next QR code
+        qrIndex++;
+        qrOnCurrentPage++;
+        
+        // Check if we need a new page (when we have 4 QR codes on current page)
+        if (qrOnCurrentPage === cardsPerPage && qrIndex < qrCodes.length) {
+          // Add page footer before new page
+          pdf.setFontSize(8);
+          pdf.setTextColor(150, 150, 150);
+          pdf.text(`Page ${currentPage + 1} | Generated by IVD Server System`, pageWidth / 2, pageHeight - 10, { align: 'center' });
+          
+          // Add new page
+          pdf.addPage();
+          currentPage++;
+          qrOnCurrentPage = 0;
         }
       }
       
-      // Add footer to last page
+      // Add footer to the last page
       pdf.setFontSize(8);
       pdf.setTextColor(150, 150, 150);
-      pdf.text(`Generated by IVD Server System - ${new Date().toLocaleDateString('en-GB')}`, pageWidth / 2, pageHeight - 10, { align: 'center' });
+      pdf.text(`Page ${currentPage + 1} | Generated by IVD Server System - ${new Date().toLocaleDateString('en-GB')}`, 
+        pageWidth / 2, pageHeight - 10, { align: 'center' });
 
       // Download the PDF
       pdf.save(`QR_Codes_${selectedDistributor.code}_${new Date().toISOString().split('T')[0]}.pdf`);
-      setSuccess("✅ PDF downloaded successfully!");
+      setSuccess(`✅ PDF with ${qrCodes.length} QR codes downloaded successfully!`);
 
     } catch (err: any) {
       console.error(err);
@@ -562,13 +602,13 @@ const GenerateQrCode: React.FC = () => {
   const handleReset = () => {
     setDistributorCode("");
     setSelectedDistributor(null);
-    setNumberOfPacks(1);
+    setNumberOfPacks("1");
     setQrCodes([]);
     setStockLabel(null);
     setError("");
     setSuccess("");
     setIsEditingStock(false);
-    setManualStockCount(0);
+    setManualStockCount("0");
   };
 
   const formatAddress = (d: Distributor | null) => {
@@ -602,17 +642,17 @@ const GenerateQrCode: React.FC = () => {
             <div className="mt-2 flex justify-center gap-4 text-sm text-slate-500">
               <span className="flex items-center gap-2">
                 <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse shadow-lg shadow-green-500/50"></div>
-                Secure Generation
+                Unlimited Stock
               </span>
               <span>•</span>
               <span className="flex items-center gap-2">
                 <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse shadow-lg shadow-blue-500/50"></div>
-                Stock Management
+                Manual Input Only
               </span>
               <span>•</span>
               <span className="flex items-center gap-2">
                 <div className="w-2 h-2 bg-purple-500 rounded-full animate-pulse shadow-lg shadow-purple-500/50"></div>
-                Batch Processing
+                Max 99 Packs
               </span>
             </div>
           </div>
@@ -660,45 +700,55 @@ const GenerateQrCode: React.FC = () => {
               {selectedDistributor && (
                 <div className="mt-8 pt-8 border-t border-slate-600">
                   <label className="block text-sm font-medium text-slate-300 mb-4">
-                    Number of Packs to Generate
+                    Number of Packs to Generate (Max: 99)
                   </label>
                   
-                  {/* Manual Input with Clear Label */}
+                  {/* Manual Integer Input with max limit */}
                   <div className="space-y-4">
-                    <div className="flex items-center gap-4">
-                      <div className="relative flex-1">
-                        <input 
-                          type="number" 
-                          min={1} 
-                          max={selectedDistributor.currentStock || 1}
-                          value={numberOfPacks} 
-                          onChange={(e) => {
-                            const value = parseInt(e.target.value) || 1;
-                            const maxStock = selectedDistributor.currentStock || 1;
-                            setNumberOfPacks(Math.max(1, Math.min(maxStock, value)));
-                          }}
-                          className="w-full px-4 py-4 bg-slate-700 border-2 border-slate-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-white text-center text-lg font-medium"
-                          placeholder="Enter number"
-                        />
-                        <div className="absolute inset-y-0 right-0 pr-4 flex items-center">
-                          <span className="text-slate-400">packs</span>
-                        </div>
-                      </div>
-                      
-                      <button 
-                        onClick={() => {
-                          const maxStock = selectedDistributor.currentStock || 1;
-                          setNumberOfPacks(maxStock);
+                    <div className="relative">
+                      <input 
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        value={numberOfPacks}
+                        onChange={(e) => {
+                          // Remove non-digit characters
+                          const cleanValue = e.target.value.replace(/[^\d]/g, '');
+                          
+                          // Check if value exceeds 99
+                          if (cleanValue !== '' && parseInt(cleanValue, 10) > 99) {
+                            setError("❌ Maximum 99 packs allowed");
+                            setNumberOfPacks("99");
+                            return;
+                          }
+                          
+                          setNumberOfPacks(cleanValue === '' ? '' : cleanValue);
+                          setError(""); // Clear error if input is valid
                         }}
-                        className="px-4 py-4 bg-slate-600 hover:bg-slate-500 text-slate-300 rounded-xl transition duration-200 font-medium"
-                      >
-                        Max
-                      </button>
+                        onBlur={(e) => {
+                          const value = validateIntegerInput(e.target.value, 99);
+                          if (value === null) {
+                            setError("❌ Please enter a number between 1 and 99");
+                            setNumberOfPacks("1");
+                          } else {
+                            setNumberOfPacks(value.toString());
+                          }
+                        }}
+                        className="w-full px-4 py-4 bg-slate-700 border-2 border-slate-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-white text-lg font-medium text-center"
+                        placeholder="Enter number (1-99)"
+                        style={{
+                          WebkitAppearance: 'none',
+                          MozAppearance: 'textfield'
+                        }}
+                      />
+                      <div className="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none">
+                        <span className="text-slate-400">packs</span>
+                      </div>
                     </div>
 
                     <button 
                       onClick={generateAndStoreQrCodes} 
-                      disabled={isLoading || numberOfPacks > (selectedDistributor.currentStock || 0)}
+                      disabled={isLoading || validateIntegerInput(numberOfPacks, 99) === null}
                       className="w-full bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 disabled:from-slate-600 disabled:to-slate-700 text-white px-4 py-4 rounded-xl transition duration-300 font-medium shadow-lg hover:shadow-xl disabled:shadow-none"
                     >
                       {isLoading ? (
@@ -707,34 +757,24 @@ const GenerateQrCode: React.FC = () => {
                           Generating QR Codes...
                         </div>
                       ) : (
-                        `Generate ${numberOfPacks} QR Code${numberOfPacks > 1 ? 's' : ''}`
+                        `Generate QR Codes`
                       )}
                     </button>
                   </div>
                   
-                  {/* Stock Information */}
+                  {/* Stock Information - Show current stock but no limits */}
                   {selectedDistributor.currentStock !== undefined && (
                     <div className="mt-4 p-3 bg-slate-700 rounded-xl border border-slate-600">
                       <div className="flex justify-between items-center">
-                        <span className="text-slate-300">Available stock:</span>
+                        <span className="text-slate-300">Current stock:</span>
                         <span className="font-medium text-cyan-400 text-lg">{selectedDistributor.currentStock} packs</span>
                       </div>
-                      {numberOfPacks > selectedDistributor.currentStock && (
-                        <p className="text-red-400 text-xs mt-2 flex items-center">
-                          <svg className="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                          </svg>
-                          Not enough stock! Reduce the number of packs.
-                        </p>
-                      )}
-                      {numberOfPacks === selectedDistributor.currentStock && (
-                        <p className="text-emerald-400 text-xs mt-2 flex items-center">
-                          <svg className="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                          </svg>
-                          Using all available stock.
-                        </p>
-                      )}
+                      <p className="text-emerald-400 text-xs mt-2 flex items-center">
+                        <svg className="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                        </svg>
+                        Unlimited stock available for QR generation
+                      </p>
                     </div>
                   )}
                 </div>
@@ -797,18 +837,33 @@ const GenerateQrCode: React.FC = () => {
                       <div className="space-y-4">
                         <div className="flex items-center gap-3">
                           <input
-                            type="number"
-                            min={0}
+                            type="text"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
                             value={manualStockCount}
-                            onChange={(e) => setManualStockCount(Math.max(0, parseInt(e.target.value) || 0))}
+                            onChange={(e) => {
+                              // Remove non-digit characters
+                              const cleanValue = e.target.value.replace(/[^\d]/g, '');
+                              setManualStockCount(cleanValue);
+                            }}
+                            onBlur={(e) => {
+                              const value = validateIntegerInput(e.target.value);
+                              if (value === null || value < 0) {
+                                setManualStockCount("0");
+                              }
+                            }}
                             className="flex-1 px-3 py-2 bg-slate-700 border-2 border-cyan-500 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500 text-white text-center"
+                            style={{
+                              WebkitAppearance: 'none',
+                              MozAppearance: 'textfield'
+                            }}
                           />
                           <span className="text-slate-300 font-medium">packs</span>
                         </div>
                         <div className="flex gap-2">
                           <button
                             onClick={handleUpdateStock}
-                            disabled={isUpdatingStock}
+                            disabled={isUpdatingStock || validateIntegerInput(manualStockCount) === null}
                             className="flex-1 bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 text-white px-3 py-2 rounded-lg transition duration-300 font-medium text-sm disabled:opacity-50"
                           >
                             {isUpdatingStock ? (
@@ -864,7 +919,7 @@ const GenerateQrCode: React.FC = () => {
                     <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                     </svg>
-                    {isPrinting ? 'Generating...' : 'Download PDF'}
+                    {isPrinting ? 'Generating...' : 'Download PDF (4 per page)'}
                   </button>
                   <button 
                     onClick={handleReset} 
@@ -940,6 +995,14 @@ const GenerateQrCode: React.FC = () => {
                     <span className="text-slate-400">Generated On:</span>
                     <p className="font-medium text-white text-lg">{new Date(stockLabel.generated_on).toLocaleString('en-GB')}</p>
                   </div>
+                  <div className="col-span-2">
+                    <p className="text-cyan-400 text-sm">
+                      <svg className="w-4 h-4 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                      </svg>
+                      PDF will generate with 4 QR codes per page for optimal printing
+                    </p>
+                  </div>
                 </div>
               </div>
             )}
@@ -951,7 +1014,7 @@ const GenerateQrCode: React.FC = () => {
           <div className="inline-flex items-center bg-slate-800 bg-opacity-50 rounded-2xl px-8 py-4 shadow-lg backdrop-blur-sm border border-slate-700">
             <div className="w-3 h-3 bg-green-500 rounded-full mr-4 animate-pulse shadow-lg shadow-green-500/50"></div>
             <span className="text-sm font-medium text-white">
-              QR Generator v2.2 - Enhanced Stock Management • {new Date().toLocaleDateString()}
+              QR Generator v2.4 - 4 QR/Page PDF • Max 99 Packs • {new Date().toLocaleDateString()}
             </span>
           </div>
         </div>

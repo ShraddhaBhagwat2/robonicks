@@ -12,7 +12,7 @@ SummaryAll.tsx - Enhanced with Control Panel Theme & Dummy Data Fallback
 - Dummy data fallback when API fails
 */
 
-const API_BASE = "https://robonik-project-production.up.railway.app";
+const API_BASE = "http://127.0.0.1:8000/api";
 const CHART_COLORS = ["#4F46E5", "#06B6D4", "#F59E0B", "#10B981", "#EF4444", "#8B5CF6"];
 const getAuthToken = () => localStorage.getItem("token");
 
@@ -23,49 +23,53 @@ api.interceptors.request.use((cfg) => {
   return cfg;
 });
 
-// Generate comprehensive dummy data
+// Generate comprehensive dummy data matching the image structure
 const generateDummyData = () => {
-  const distributors = [
-    { id: 1, name: "MediCorp Distribution", code: "MED001" },
-    { id: 2, name: "BioTech Supplies", code: "BIO002" },
-    { id: 3, name: "Global Health Partners", code: "GHP003" },
-    { id: 4, name: "Prime Diagnostics", code: "PRM004" },
-    { id: 5, name: "MediLink Solutions", code: "MLS005" },
-    { id: 6, name: "HealthCare Distributors", code: "HCD006" }
+  const labs = [
+    { id: 1, name: "Central Diagnostic Lab", code: "CDL001", state: "Maharashtra", region: "West" },
+    { id: 2, name: "Metro Health Lab", code: "MHL002", state: "Delhi", region: "North" },
+    { id: 3, name: "Sunrise Pathology", code: "SPL003", state: "Karnataka", region: "South" },
+    { id: 4, name: "City Medical Lab", code: "CML004", state: "Tamil Nadu", region: "South" },
+    { id: 5, name: "Regional Diagnostic Center", code: "RDC005", state: "Gujarat", region: "West" },
+    { id: 6, name: "Advanced Testing Lab", code: "ATL006", state: "Uttar Pradesh", region: "North" }
   ];
 
-  const stockItems = [
-    { id: 1, name: "COVID-19 Rapid Test Kit" },
-    { id: 2, name: "Blood Glucose Test Strips" },
-    { id: 3, name: "Cholesterol Panel" },
-    { id: 4, name: "HIV Diagnostic Kit" },
-    { id: 5, name: "Pregnancy Test" },
-    { id: 6, name: "Troponin I Test" }
-  ];
-
-  const dummySummaries = distributors.map((distributor, index) => {
-    const currentStock = Math.floor(Math.random() * 5000) + 1000;
-    const lowStockItems = Math.floor(Math.random() * 8) + 1;
-    const criticalStockItems = Math.floor(Math.random() * 3) + 1;
+  const dummySummaries = labs.map((lab, index) => {
+    const stockOpen = Math.floor(Math.random() * 500) + 100; // mm tests
+    const stockPack = Math.floor(Math.random() * 50) + 10; // n packs
+    const average = Math.floor(Math.random() * 200) + 50; // average tests
+    const negatives = Math.floor(Math.random() * 20) + 1; // no. of negatives
+    const consumptionPattern = ["High", "Medium", "Low", "Medium", "High", "Low"][index % 6];
     
     return {
-      distributorId: distributor.id,
-      distributorName: distributor.name,
-      distributorCode: distributor.code,
-      currentStock: currentStock,
-      lowStockItems: lowStockItems,
-      criticalStockItems: criticalStockItems,
-      lastUpdated: new Date(Date.now() - Math.random() * 7 * 24 * 60 * 60 * 1000).toISOString(),
-      status: currentStock > 3000 ? "Optimal" : currentStock > 1500 ? "Adequate" : "Low",
-      region: ["North", "South", "East", "West", "Central", "International"][index % 6]
+      labId: lab.id,
+      labName: lab.name,
+      labCode: lab.code,
+      state: lab.state,
+      region: lab.region,
+      stockOpen: stockOpen,
+      stockPack: stockPack,
+      average: average,
+      negatives: negatives,
+      lastUpdated: new Date().toISOString(),
+      status: stockOpen > 300 ? "Optimal" : stockOpen > 150 ? "Adequate" : "Low",
+      consumptionPattern: consumptionPattern,
+      consumptionTrend: Math.random() > 0.5 ? "up" : "down",
+      trendPercentage: Math.floor(Math.random() * 20) + 5
     };
   });
 
   return {
     summaries: dummySummaries,
-    distributors: distributors,
-    stockItems: stockItems,
-    isDummyData: true
+    labs: labs,
+    isDummyData: true,
+    totalLabs: dummySummaries.length,
+    totalStates: Array.from(new Set(dummySummaries.map(s => s.state))).length,
+    consumptionSummary: {
+      high: dummySummaries.filter(s => s.consumptionPattern === "High").length,
+      medium: dummySummaries.filter(s => s.consumptionPattern === "Medium").length,
+      low: dummySummaries.filter(s => s.consumptionPattern === "Low").length
+    }
   };
 };
 
@@ -118,6 +122,12 @@ const WarningIcon = ({ className = "w-5 h-5" }) => (
   </svg>
 );
 
+const HomeIcon = ({ className = "w-5 h-5" }) => (
+  <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+  </svg>
+);
+
 export default function SummaryAllApp() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
@@ -127,20 +137,26 @@ export default function SummaryAllApp() {
             <div className="w-10 h-10 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-xl flex items-center justify-center shadow-lg">
               <span className="text-white font-bold text-sm">IVD</span>
             </div>
-            <span className="text-xl font-bold text-white">Stock Dashboard</span>
+            <span className="text-xl font-bold text-white">IVD Server</span>
           </Link>
           <div className="flex gap-6 items-center">
             <Link 
               to="/summary-stock" 
-              className="text-sm font-medium text-slate-300 hover:text-white transition-colors duration-200 hover:bg-slate-700 px-4 py-2 rounded-xl"
+              className="text-sm font-medium bg-gradient-to-r from-cyan-600 to-blue-600 text-white px-4 py-2 rounded-xl shadow-lg border border-cyan-500/30"
             >
-              Summary
+              Summary Stock at Lab
             </Link>
             <Link 
               to="/stock-items" 
               className="text-sm font-medium text-slate-300 hover:text-white transition-colors duration-200 hover:bg-slate-700 px-4 py-2 rounded-xl"
             >
               Stock Items
+            </Link>
+            <Link 
+              to="/reports" 
+              className="text-sm font-medium text-slate-300 hover:text-white transition-colors duration-200 hover:bg-slate-700 px-4 py-2 rounded-xl"
+            >
+              Reports
             </Link>
             <button
               onClick={() => {
@@ -175,6 +191,18 @@ function SummaryAll() {
   const [userName, setUserName] = useState<string>('');
   const [currentTime, setCurrentTime] = useState<string>('');
   const [usingDummyData, setUsingDummyData] = useState(false);
+  const [selectedLab, setSelectedLab] = useState<string>("all");
+  const [selectedState, setSelectedState] = useState<string>("all");
+  const [consumptionData, setConsumptionData] = useState<any>(null);
+  
+  // API ENDPOINTS:
+  // 1. GET /api/labs/summary - Get all lab summaries
+  // 2. GET /api/labs/{id} - Get specific lab details
+  // 3. GET /api/labs/states - Get all states
+  // 4. POST /api/labs/update - Update lab stock
+  // 5. GET /api/consumption/pattern - Get consumption patterns
+  // 6. GET /api/consumption/statewise - Get statewise consumption
+  // 7. GET /api/consumption/labwise - Get labwise consumption
 
   // Update current time
   useEffect(() => {
@@ -207,24 +235,61 @@ function SummaryAll() {
 
   useEffect(() => {
     fetchAllSummaries();
+    fetchConsumptionData();
   }, []);
 
+  // API: Fetch all lab summaries
   async function fetchAllSummaries() {
     setIsLoading(true);
     setError("");
     setUsingDummyData(false);
     
     try {
-      const res = await api.get("/dis/stock-summary");
+      // API CALL: GET /api/labs/summary
+      const res = await api.get("/labs/summary");
       setSummaryList(res.data || []);
+      
+      // Also fetch consumption data if not already fetched
+      if (!consumptionData) {
+        fetchConsumptionData();
+      }
     } catch (err) {
       console.error("API failed, using dummy data:", err);
       const dummyData = generateDummyData();
       setSummaryList(dummyData.summaries);
+      setConsumptionData({
+        pattern: dummyData.consumptionSummary,
+        statewise: dummyData.totalStates,
+        labwise: dummyData.totalLabs
+      });
       setUsingDummyData(true);
       setError("Connected to demo mode. Using sample data for demonstration.");
     } finally {
       setIsLoading(false);
+    }
+  }
+
+  // API: Fetch consumption data
+  async function fetchConsumptionData() {
+    try {
+      if (usingDummyData) return;
+      
+      // API CALL: GET /api/consumption/pattern
+      const patternRes = await api.get("/consumption/pattern");
+      
+      // API CALL: GET /api/consumption/statewise
+      const statewiseRes = await api.get("/consumption/statewise");
+      
+      // API CALL: GET /api/consumption/labwise
+      const labwiseRes = await api.get("/consumption/labwise");
+      
+      setConsumptionData({
+        pattern: patternRes.data,
+        statewise: statewiseRes.data,
+        labwise: labwiseRes.data
+      });
+    } catch (err) {
+      console.error("Failed to fetch consumption data:", err);
     }
   }
 
@@ -234,35 +299,45 @@ function SummaryAll() {
     setTimeout(() => {
       const dummyData = generateDummyData();
       setSummaryList(dummyData.summaries);
+      setConsumptionData({
+        pattern: dummyData.consumptionSummary,
+        statewise: dummyData.totalStates,
+        labwise: dummyData.totalLabs
+      });
       setUsingDummyData(true);
       setError("Now viewing demo data for demonstration purposes.");
       setIsLoading(false);
     }, 1000);
   };
 
-  // top-level totals
-  const totals = summaryList.reduce(
+  // Get unique states for filter
+  const uniqueStates = Array.from(new Set(summaryList.map(item => item.state)));
+
+  // Filter data based on selections
+  const filteredData = summaryList.filter(item => {
+    const labMatch = selectedLab === "all" || item.labId === parseInt(selectedLab);
+    const stateMatch = selectedState === "all" || item.state === selectedState;
+    return labMatch && stateMatch;
+  });
+
+  // Calculate totals
+  const totals = filteredData.reduce(
     (acc, s) => {
-      acc.currentStock += s?.currentStock || 0;
-      acc.low += s?.lowStockItems || 0;
-      acc.critical += s?.criticalStockItems || 0;
+      acc.stockOpen += s?.stockOpen || 0;
+      acc.stockPack += s?.stockPack || 0;
+      acc.average += s?.average || 0;
+      acc.negatives += s?.negatives || 0;
       return acc;
     },
-    { currentStock: 0, low: 0, critical: 0 }
+    { stockOpen: 0, stockPack: 0, average: 0, negatives: 0 }
   );
 
-  // Prepare chart data with colors
-  const chartData = summaryList.map((s, index) => ({
-    name: s.distributorCode,
-    stock: s.currentStock || 0,
+  // Prepare chart data
+  const chartData = filteredData.map((s, index) => ({
+    name: s.labCode,
+    stock: s.stockOpen || 0,
     color: CHART_COLORS[index % CHART_COLORS.length]
   }));
-
-  const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    navigate('/login');
-  };
 
   return (
     <div className="space-y-8">
@@ -355,7 +430,7 @@ function SummaryAll() {
               className="flex items-center space-x-3 px-6 py-3 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-2xl transition-all duration-300 shadow-lg hover:shadow-xl hover:scale-105 backdrop-blur-sm"
             >
               <PlusIcon className="w-5 h-5" />
-              <span className="font-medium">Add / Transfer Stock</span>
+              <span className="font-medium">Add Stock Record</span>
             </button>
           </div>
         </div>
@@ -364,27 +439,65 @@ function SummaryAll() {
       {/* Main Title */}
       <div className="text-center">
         <h1 className="text-5xl md:text-6xl font-bold text-white mb-4 bg-gradient-to-r from-cyan-400 via-blue-400 to-purple-400 bg-clip-text text-transparent">
-          Stock Management
+          Summary Stock at Lab
         </h1>
         <p className="text-slate-400 text-xl md:text-2xl max-w-3xl mx-auto leading-relaxed">
-          Comprehensive overview across all distribution centers
+          Comprehensive overview across all diagnostic laboratories
           {usingDummyData && " • Demo Mode"}
         </p>
-        <div className="mt-6 flex justify-center gap-4 text-sm text-slate-500">
-          <span className="flex items-center gap-2">
-            <div className={`w-2 h-2 ${usingDummyData ? 'bg-amber-500' : 'bg-green-500'} rounded-full animate-pulse`}></div>
-            {usingDummyData ? 'Demo Data' : 'Live Data'}
-          </span>
-          <span>•</span>
-          <span className="flex items-center gap-2">
-            <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
-            Real-time Updates
-          </span>
-          <span>•</span>
-          <span className="flex items-center gap-2">
-            <div className="w-2 h-2 bg-purple-500 rounded-full animate-pulse"></div>
-            Enterprise Grade
-          </span>
+      </div>
+
+      {/* Filters Section - Glass Morphism Design */}
+      <div className="bg-slate-800 bg-opacity-50 p-8 rounded-2xl shadow-2xl border border-slate-700 backdrop-blur-sm">
+        <h3 className="text-xl font-semibold text-white mb-6">Filter Data</h3>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div>
+            <label className="block text-sm font-medium text-slate-300 mb-3">
+              Lab Name
+            </label>
+            <select 
+              value={selectedLab}
+              onChange={(e) => setSelectedLab(e.target.value)}
+              className="w-full p-4 bg-slate-700 border border-slate-600 rounded-xl focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition-all duration-200 text-white placeholder-slate-400 backdrop-blur-sm"
+            >
+              <option value="all" className="text-slate-400">All Labs</option>
+              {summaryList.map((lab) => (
+                <option key={lab.labId} value={lab.labId}>
+                  {lab.labName} ({lab.labCode})
+                </option>
+              ))}
+            </select>
+          </div>
+          
+          <div>
+            <label className="block text-sm font-medium text-slate-300 mb-3">
+              Select State
+            </label>
+            <select 
+              value={selectedState}
+              onChange={(e) => setSelectedState(e.target.value)}
+              className="w-full p-4 bg-slate-700 border border-slate-600 rounded-xl focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition-all duration-200 text-white placeholder-slate-400 backdrop-blur-sm"
+            >
+              <option value="all" className="text-slate-400">All States</option>
+              {uniqueStates.map((state) => (
+                <option key={state} value={state}>
+                  {state}
+                </option>
+              ))}
+            </select>
+          </div>
+          
+          <div>
+            <label className="block text-sm font-medium text-slate-300 mb-3">
+              Consumption Pattern
+            </label>
+            <select className="w-full p-4 bg-slate-700 border border-slate-600 rounded-xl focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition-all duration-200 text-white placeholder-slate-400 backdrop-blur-sm">
+              <option className="text-slate-400">All Patterns</option>
+              <option>High Consumption</option>
+              <option>Medium Consumption</option>
+              <option>Low Consumption</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -393,9 +506,34 @@ function SummaryAll() {
         <div className="bg-slate-800 bg-opacity-50 p-8 rounded-2xl shadow-2xl border border-slate-700 transition-all duration-300 hover:shadow-xl backdrop-blur-sm">
           <div className="flex items-center justify-between">
             <div>
-              <div className="text-sm font-medium text-slate-400 uppercase tracking-wide">Total Stock</div>
-              <div className="text-4xl font-bold text-white mt-2">{totals.currentStock.toLocaleString()}</div>
-              <div className="text-sm text-slate-400 mt-1">Across all distributors</div>
+              <div className="text-sm font-medium text-slate-400 uppercase tracking-wide flex items-center space-x-2">
+                <div className="w-3 h-3 bg-purple-500 rounded-full"></div>
+                <span>Consumption Pattern</span>
+              </div>
+              <div className="text-4xl font-bold text-white mt-2">
+                {consumptionData?.pattern?.high ? "High" : "Mixed"}
+              </div>
+              <div className="text-sm text-slate-400 mt-1">
+                {consumptionData?.pattern?.high || 0} High • {consumptionData?.pattern?.medium || 0} Medium • {consumptionData?.pattern?.low || 0} Low
+              </div>
+            </div>
+            <div className="w-16 h-16 bg-purple-500 bg-opacity-20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
+              <div className="w-8 h-8 bg-purple-500 rounded-full shadow-lg shadow-purple-500/30"></div>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-slate-800 bg-opacity-50 p-8 rounded-2xl shadow-2xl border border-slate-700 transition-all duration-300 hover:shadow-xl backdrop-blur-sm">
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="text-sm font-medium text-slate-400 uppercase tracking-wide flex items-center space-x-2">
+                <div className="w-3 h-3 bg-cyan-500 rounded-full"></div>
+                <span>Consumption Statewise</span>
+              </div>
+              <div className="text-4xl font-bold text-cyan-400 mt-2">
+                {consumptionData?.statewise || uniqueStates.length}
+              </div>
+              <div className="text-sm text-slate-400 mt-1">States active across India</div>
             </div>
             <div className="w-16 h-16 bg-cyan-500 bg-opacity-20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
               <div className="w-8 h-8 bg-cyan-500 rounded-full shadow-lg shadow-cyan-500/30"></div>
@@ -407,30 +545,16 @@ function SummaryAll() {
           <div className="flex items-center justify-between">
             <div>
               <div className="text-sm font-medium text-slate-400 uppercase tracking-wide flex items-center space-x-2">
-                <ExclamationTriangleIcon className="w-5 h-5 text-yellow-500" />
-                <span>Low Stock Items</span>
+                <div className="w-3 h-3 bg-emerald-500 rounded-full"></div>
+                <span>Consumption Labwise</span>
               </div>
-              <div className="text-4xl font-bold text-yellow-400 mt-2">{totals.low.toLocaleString()}</div>
-              <div className="text-sm text-slate-400 mt-1">Requiring attention</div>
-            </div>
-            <div className="w-16 h-16 bg-yellow-500 bg-opacity-20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
-              <ExclamationTriangleIcon className="w-8 h-8 text-yellow-500" />
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-slate-800 bg-opacity-50 p-8 rounded-2xl shadow-2xl border border-slate-700 transition-all duration-300 hover:shadow-xl backdrop-blur-sm">
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="text-sm font-medium text-slate-400 uppercase tracking-wide flex items-center space-x-2">
-                <ExclamationCircleIcon className="w-5 h-5 text-red-500" />
-                <span>Critical Stock</span>
+              <div className="text-4xl font-bold text-emerald-400 mt-2">
+                {consumptionData?.labwise || summaryList.length}
               </div>
-              <div className="text-4xl font-bold text-red-400 mt-2">{totals.critical.toLocaleString()}</div>
-              <div className="text-sm text-slate-400 mt-1">Immediate action needed</div>
+              <div className="text-sm text-slate-400 mt-1">Total active laboratories</div>
             </div>
-            <div className="w-16 h-16 bg-red-500 bg-opacity-20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
-              <ExclamationCircleIcon className="w-8 h-8 text-red-500" />
+            <div className="w-16 h-16 bg-emerald-500 bg-opacity-20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
+              <div className="w-8 h-8 bg-emerald-500 rounded-full shadow-lg shadow-emerald-500/30"></div>
             </div>
           </div>
         </div>
@@ -439,9 +563,9 @@ function SummaryAll() {
       {/* Main Content */}
       <div className="bg-slate-800 bg-opacity-50 p-8 rounded-2xl shadow-2xl border border-slate-700 backdrop-blur-sm">
         <div className="flex justify-between items-center mb-8">
-          <h3 className="text-2xl font-semibold text-white">Distribution Overview</h3>
+          <h3 className="text-2xl font-semibold text-white">Stock Summary</h3>
           <div className="text-slate-400">
-            {summaryList.length} distributor{summaryList.length !== 1 ? 's' : ''} total
+            {filteredData.length} lab{filteredData.length !== 1 ? 's' : ''} showing
             {usingDummyData && " • Demo Data"}
           </div>
         </div>
@@ -450,9 +574,9 @@ function SummaryAll() {
           <div className="flex justify-center items-center py-16">
             <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-cyan-500"></div>
           </div>
-        ) : error ? (
+        ) : error && !usingDummyData ? (
           <div className="text-center py-16">
-            <div className={`text-xl mb-6 ${usingDummyData ? 'text-amber-400' : 'text-red-400'}`}>{error}</div>
+            <div className="text-xl mb-6 text-red-400">{error}</div>
             <div className="flex justify-center gap-4">
               <button 
                 onClick={fetchAllSummaries}
@@ -471,7 +595,7 @@ function SummaryAll() {
         ) : (
           <div className="space-y-8">
             {/* Chart Section */}
-            <div style={{ height: 400 }} className="bg-slate-900 bg-opacity-50 rounded-2xl p-6 border border-slate-700">
+            <div style={{ height: 300 }} className="bg-slate-900 bg-opacity-50 rounded-2xl p-6 border border-slate-700">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData}>
                   <XAxis 
@@ -484,6 +608,7 @@ function SummaryAll() {
                     axisLine={false}
                     tickLine={false}
                     tick={{ fill: '#94a3b8', fontSize: 12 }}
+                    label={{ value: 'mm tests', angle: -90, position: 'insideLeft', fill: '#94a3b8' }}
                   />
                   <Tooltip 
                     cursor={{ fill: 'rgba(30, 41, 59, 0.5)' }}
@@ -494,8 +619,9 @@ function SummaryAll() {
                       boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.5)',
                       color: 'white'
                     }}
+                    formatter={(value) => [`${value} mm tests`, 'Stock in Open']}
                   />
-                  <Bar dataKey="stock" name="Stock Level" radius={[8, 8, 0, 0]}>
+                  <Bar dataKey="stock" name="Stock in Open" radius={[8, 8, 0, 0]}>
                     {chartData.map((entry, index) => (
                       <Cell key={`cell-${index}`} fill={entry.color} />
                     ))}
@@ -504,60 +630,119 @@ function SummaryAll() {
               </ResponsiveContainer>
             </div>
 
-            {/* Distributor Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {summaryList.map((s: any, index) => (
-                <div 
-                  key={s.distributorCode} 
-                  className="p-6 border border-slate-700 rounded-2xl hover:shadow-xl transition-all duration-300 bg-slate-800 bg-opacity-50 backdrop-blur-sm group hover:border-slate-600"
-                >
-                  <div className="flex justify-between items-start mb-6">
-                    <div className="flex-1">
-                      <div className="flex items-center space-x-3 mb-3">
-                        <div 
-                          className="w-4 h-4 rounded-full shadow-lg"
-                          style={{ backgroundColor: CHART_COLORS[index % CHART_COLORS.length] }}
-                        ></div>
-                        <div className="font-semibold text-white text-xl">
-                          {s.distributorName}
-                        </div>
-                      </div>
-                      <div className="text-slate-400 bg-slate-700 px-4 py-2 rounded-xl inline-block text-sm">
-                        {s.distributorCode}
-                      </div>
-                      {s.region && (
-                        <div className="text-slate-500 text-xs mt-2">{s.region} Region</div>
-                      )}
-                    </div>
-                    <div className="text-right">
-                      <div className="text-3xl font-bold text-white">{s.currentStock?.toLocaleString()}</div>
-                      <div className="text-sm text-slate-400 mt-1">Total Stock</div>
-                      <div className={`text-xs font-medium mt-1 ${
-                        s.status === 'Optimal' ? 'text-green-400' : 
-                        s.status === 'Adequate' ? 'text-yellow-400' : 'text-red-400'
-                      }`}>
-                        {s.status}
-                      </div>
-                    </div>
-                  </div>
-                  
-                  <div className="flex justify-between items-center pt-6 border-t border-slate-700">
-                    <div className="flex space-x-6">
-                      <div className="text-center">
-                        <div className="text-yellow-400 font-semibold text-lg">{s.lowStockItems}</div>
-                        <div className="text-xs text-slate-400">Low Stock</div>
-                      </div>
-                      <div className="text-center">
-                        <div className="text-red-400 font-semibold text-lg">{s.criticalStockItems}</div>
-                        <div className="text-xs text-slate-400">Critical</div>
-                      </div>
-                    </div>
-                    <div className="text-xs text-slate-500 font-mono">
-                      Updated: {new Date(s.lastUpdated).toLocaleDateString()}
-                    </div>
-                  </div>
-                </div>
-              ))}
+            {/* Stock Table */}
+            <div className="overflow-x-auto rounded-2xl border border-slate-700">
+              <table className="w-full">
+                <thead className="bg-slate-900 bg-opacity-70">
+                  <tr>
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-slate-300 uppercase tracking-wider border-b border-slate-700">
+                      Lab Name
+                    </th>
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-slate-300 uppercase tracking-wider border-b border-slate-700">
+                      State
+                    </th>
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-slate-300 uppercase tracking-wider border-b border-slate-700">
+                      Stock in Open (mm tests)
+                    </th>
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-slate-300 uppercase tracking-wider border-b border-slate-700">
+                      Stock Pack (n packs)
+                    </th>
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-slate-300 uppercase tracking-wider border-b border-slate-700">
+                      Average
+                    </th>
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-slate-300 uppercase tracking-wider border-b border-slate-700">
+                      No. of negatives
+                    </th>
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-slate-300 uppercase tracking-wider border-b border-slate-700">
+                      Status
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-700">
+                  {filteredData.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="px-6 py-12 text-center text-slate-400">
+                        No data available
+                      </td>
+                    </tr>
+                  ) : (
+                    <>
+                      {filteredData.map((lab, index) => (
+                        <tr key={lab.labId} className="hover:bg-slate-700/30 transition-colors">
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="flex items-center">
+                              <div className="flex-shrink-0 h-10 w-10 bg-gradient-to-br from-cyan-500/20 to-blue-500/20 rounded-lg flex items-center justify-center border border-cyan-500/30">
+                                <span className="text-sm font-medium text-cyan-300">{lab.labCode}</span>
+                              </div>
+                              <div className="ml-4">
+                                <div className="text-sm font-medium text-white">{lab.labName}</div>
+                                <div className="text-sm text-slate-400">{lab.consumptionPattern} consumption</div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <span className="px-3 py-1.5 text-xs font-medium bg-slate-700 text-slate-300 rounded-lg">
+                              {lab.state}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="text-lg font-bold text-white">{lab.stockOpen.toLocaleString()}</div>
+                            <div className="text-sm text-slate-400">mm tests</div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="text-lg font-bold text-white">{lab.stockPack.toLocaleString()}</div>
+                            <div className="text-sm text-slate-400">packs</div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="text-lg font-bold text-white">{lab.average.toLocaleString()}</div>
+                            <div className="text-sm text-slate-400">avg/day</div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="text-lg font-bold text-white">{lab.negatives.toLocaleString()}</div>
+                            <div className="text-sm text-slate-400">tests</div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <span className={`inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-medium ${
+                              lab.status === 'Optimal' 
+                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' 
+                                : lab.status === 'Adequate' 
+                                ? 'bg-yellow-500/20 text-yellow-300 border border-yellow-500/30' 
+                                : 'bg-red-500/20 text-red-300 border border-red-500/30'
+                            }`}>
+                              {lab.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                      
+                      {/* Totals Row */}
+                      <tr className="bg-slate-900/50 font-semibold border-t border-slate-700">
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-300">Total</td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-400">-</td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-lg font-bold text-cyan-300">{totals.stockOpen.toLocaleString()}</div>
+                          <div className="text-sm text-slate-400">mm tests</div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-lg font-bold text-cyan-300">{totals.stockPack.toLocaleString()}</div>
+                          <div className="text-sm text-slate-400">packs</div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-lg font-bold text-cyan-300">{totals.average.toLocaleString()}</div>
+                          <div className="text-sm text-slate-400">avg/day</div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-lg font-bold text-cyan-300">{totals.negatives.toLocaleString()}</div>
+                          <div className="text-sm text-slate-400">tests</div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-300">
+                          {filteredData.length} Labs
+                        </td>
+                      </tr>
+                    </>
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
         )}
@@ -566,10 +751,10 @@ function SummaryAll() {
       {/* Quick Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
         {[
-          { label: 'Active Distributors', value: summaryList.length.toString(), color: 'text-cyan-400' },
-          { label: 'System Uptime', value: '99.9%', color: 'text-emerald-400' },
-          { label: 'Data Freshness', value: usingDummyData ? 'Demo' : 'Real-time', color: usingDummyData ? 'text-amber-400' : 'text-green-400' },
-          { label: 'Security Level', value: 'MAX', color: 'text-purple-400' }
+          { label: 'Active Labs', value: summaryList.length.toString(), color: 'text-cyan-400' },
+          { label: 'States Covered', value: uniqueStates.length.toString(), color: 'text-emerald-400' },
+          { label: 'Data Mode', value: usingDummyData ? 'Demo' : 'Live', color: usingDummyData ? 'text-amber-400' : 'text-green-400' },
+          { label: 'Last Updated', value: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }), color: 'text-purple-400' }
         ].map((stat, index) => (
           <div key={index} className="bg-slate-800 bg-opacity-50 rounded-2xl p-6 text-center backdrop-blur-sm border border-slate-700">
             <div className={`text-3xl font-bold ${stat.color} mb-2`}>{stat.value}</div>
@@ -593,96 +778,76 @@ function SummaryAll() {
 }
 
 function AddStockModal({ onClose, onSuccess, usingDummyData }: { onClose: () => void; onSuccess: () => void; usingDummyData: boolean }) {
-  const [distributors, setDistributors] = useState<any[]>([]);
-  const [stockItems, setStockItems] = useState<any[]>([]);
-  const [selectedDistributor, setSelectedDistributor] = useState("");
-  const [selectedStockItem, setSelectedStockItem] = useState<number | "">("");
-  const [quantity, setQuantity] = useState<number | "">("");
+  const [labs, setLabs] = useState<any[]>([]);
+  const [selectedLab, setSelectedLab] = useState("");
+  const [stockOpen, setStockOpen] = useState<number | "">("");
+  const [stockPack, setStockPack] = useState<number | "">("");
+  const [average, setAverage] = useState<number | "">("");
+  const [negatives, setNegatives] = useState<number | "">("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
-  // Generate dummy data for modal
-  const generateDummyModalData = () => {
-    const dummyDistributors = [
-      { id: 1, name: "MediCorp Distribution", code: "MED001" },
-      { id: 2, name: "BioTech Supplies", code: "BIO002" },
-      { id: 3, name: "Global Health Partners", code: "GHP003" },
-      { id: 4, name: "Prime Diagnostics", code: "PRM004" },
-      { id: 5, name: "MediLink Solutions", code: "MLS005" },
-      { id: 6, name: "HealthCare Distributors", code: "HCD006" }
-    ];
-
-    const dummyStockItems = [
-      { id: 1, name: "COVID-19 Rapid Test Kit" },
-      { id: 2, name: "Blood Glucose Test Strips" },
-      { id: 3, name: "Cholesterol Panel" },
-      { id: 4, name: "HIV Diagnostic Kit" },
-      { id: 5, name: "Pregnancy Test" },
-      { id: 6, name: "Troponin I Test" }
-    ];
-
-    return { distributors: dummyDistributors, stockItems: dummyStockItems };
-  };
-
   useEffect(() => {
-    fetchModalData();
+    fetchLabs();
   }, []);
 
-  async function fetchModalData() {
+  // API: Fetch labs
+  async function fetchLabs() {
     setIsLoading(true);
     try {
       if (usingDummyData) {
-        const dummyData = generateDummyModalData();
-        setDistributors(dummyData.distributors);
-        setStockItems(dummyData.stockItems);
+        // Use dummy data
+        const dummyData = generateDummyData();
+        setLabs(dummyData.labs);
       } else {
-        const [distRes, itemsRes] = await Promise.all([
-          api.get("/dis/distributors"),
-          api.get("/stock/items")
-        ]);
-        setDistributors(distRes.data || []);
-        setStockItems(itemsRes.data || []);
+        // API CALL: GET /api/labs
+        const res = await api.get("/labs");
+        setLabs(res.data || []);
       }
     } catch (err) {
       console.error(err);
-      // Fallback to dummy data if API fails
-      const dummyData = generateDummyModalData();
-      setDistributors(dummyData.distributors);
-      setStockItems(dummyData.stockItems);
+      // Fallback to dummy data
+      const dummyData = generateDummyData();
+      setLabs(dummyData.labs);
       setError("Using demo data for form");
     } finally {
       setIsLoading(false);
     }
   }
 
+  // API: Submit stock update
   async function handleSubmit() {
     setError("");
-    if (!selectedDistributor) return setError("Please select a distributor");
-    if (!selectedStockItem) return setError("Please select a stock item");
-    if (!quantity || Number(quantity) <= 0) return setError("Please enter a valid quantity");
+    if (!selectedLab) return setError("Please select a lab");
+    if (!stockOpen || Number(stockOpen) < 0) return setError("Please enter valid stock open value");
+    if (!stockPack || Number(stockPack) < 0) return setError("Please enter valid stock pack value");
 
     setIsSubmitting(true);
     try {
       if (usingDummyData) {
         // Simulate API call for demo
         await new Promise(resolve => setTimeout(resolve, 1500));
-        setError("Demo mode: Stock transfer simulated successfully!");
+        setError("Demo mode: Stock record added successfully!");
         setTimeout(() => {
           onSuccess();
         }, 1000);
       } else {
+        // API CALL: POST /api/labs/update-stock
         const payload = {
-          stock_item_id: Number(selectedStockItem),
-          receiver_id: Number(selectedDistributor),
-          quantity: Number(quantity),
+          lab_id: Number(selectedLab),
+          stock_open: Number(stockOpen),
+          stock_pack: Number(stockPack),
+          average: average ? Number(average) : null,
+          negatives: negatives ? Number(negatives) : null,
+          updated_at: new Date().toISOString()
         };
-        await api.post("/stock/distribute", payload);
+        await api.post("/labs/update-stock", payload);
         onSuccess();
       }
     } catch (err: any) {
       console.error(err);
-      setError(err?.response?.data?.detail || "Failed to transfer stock. Please try again.");
+      setError(err?.response?.data?.detail || "Failed to update stock. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -694,9 +859,9 @@ function AddStockModal({ onClose, onSuccess, usingDummyData }: { onClose: () => 
         {/* Header */}
         <div className="flex justify-between items-center p-8 border-b border-slate-700">
           <div>
-            <h4 className="text-2xl font-semibold text-white">Transfer Stock to Distributor</h4>
+            <h4 className="text-2xl font-semibold text-white">Add Stock Record</h4>
             <p className="text-slate-400 text-sm mt-2">
-              {usingDummyData ? "Demo Mode: Simulated transfer" : "Add or transfer stock items to distribution centers"}
+              {usingDummyData ? "Demo Mode: Simulated update" : "Update stock information for laboratory"}
             </p>
           </div>
           <button 
@@ -719,72 +884,98 @@ function AddStockModal({ onClose, onSuccess, usingDummyData }: { onClose: () => 
                 <div className="bg-amber-500 bg-opacity-20 border border-amber-500 border-opacity-30 rounded-xl p-4">
                   <div className="flex items-center space-x-2 text-amber-300 text-sm">
                     <WarningIcon className="w-4 h-4" />
-                    <span>Demo Mode: This is a simulated transfer</span>
+                    <span>Demo Mode: This is a simulated update</span>
                   </div>
                 </div>
               )}
 
-              {/* Distributor Selection */}
+              {/* Lab Selection */}
               <div>
                 <label className="block text-sm font-medium text-slate-300 mb-3">
-                  Select Distributor <span className="text-red-400">*</span>
+                  Select Lab <span className="text-red-400">*</span>
                 </label>
                 <select 
-                  value={selectedDistributor} 
-                  onChange={(e) => setSelectedDistributor(e.target.value)} 
+                  value={selectedLab} 
+                  onChange={(e) => setSelectedLab(e.target.value)} 
                   className="w-full p-4 bg-slate-700 border border-slate-600 rounded-xl focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition-all duration-200 text-white placeholder-slate-400"
                 >
-                  <option value="" className="text-slate-400">-- Select distributor --</option>
-                  {distributors.map((d) => (
-                    <option key={d.id} value={d.id} className="text-white">
-                      {d.name} ({d.code})
+                  <option value="" className="text-slate-400">-- Select laboratory --</option>
+                  {labs.map((lab) => (
+                    <option key={lab.id} value={lab.id} className="text-white">
+                      {lab.name} ({lab.code})
                     </option>
                   ))}
                 </select>
               </div>
 
-              {/* Stock Item Selection */}
+              {/* Stock Open Input */}
               <div>
                 <label className="block text-sm font-medium text-slate-300 mb-3">
-                  Select Stock Item <span className="text-red-400">*</span>
-                </label>
-                <select 
-                  value={selectedStockItem as any} 
-                  onChange={(e) => setSelectedStockItem(Number(e.target.value))} 
-                  className="w-full p-4 bg-slate-700 border border-slate-600 rounded-xl focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition-all duration-200 text-white placeholder-slate-400"
-                >
-                  <option value="" className="text-slate-400">-- Select stock item --</option>
-                  {stockItems.map((s: any) => (
-                    <option key={s.id} value={s.id} className="text-white">
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Quantity Input */}
-              <div>
-                <label className="block text-sm font-medium text-slate-300 mb-3">
-                  Quantity <span className="text-red-400">*</span>
+                  Stock in Open (mm tests) <span className="text-red-400">*</span>
                 </label>
                 <input 
                   type="number" 
-                  value={quantity as any} 
-                  onChange={(e) => setQuantity(Number(e.target.value))} 
+                  value={stockOpen as any} 
+                  onChange={(e) => setStockOpen(Number(e.target.value))} 
                   className="w-full p-4 bg-slate-700 border border-slate-600 rounded-xl focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition-all duration-200 text-white placeholder-slate-400"
-                  placeholder="Enter quantity to transfer"
-                  min="1"
+                  placeholder="Enter stock in open"
+                  min="0"
+                />
+              </div>
+
+              {/* Stock Pack Input */}
+              <div>
+                <label className="block text-sm font-medium text-slate-300 mb-3">
+                  Stock Pack (n packs) <span className="text-red-400">*</span>
+                </label>
+                <input 
+                  type="number" 
+                  value={stockPack as any} 
+                  onChange={(e) => setStockPack(Number(e.target.value))} 
+                  className="w-full p-4 bg-slate-700 border border-slate-600 rounded-xl focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition-all duration-200 text-white placeholder-slate-400"
+                  placeholder="Enter stock pack"
+                  min="0"
+                />
+              </div>
+
+              {/* Average Input */}
+              <div>
+                <label className="block text-sm font-medium text-slate-300 mb-3">
+                  Average
+                </label>
+                <input 
+                  type="number" 
+                  value={average as any} 
+                  onChange={(e) => setAverage(Number(e.target.value))} 
+                  className="w-full p-4 bg-slate-700 border border-slate-600 rounded-xl focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition-all duration-200 text-white placeholder-slate-400"
+                  placeholder="Enter average"
+                  min="0"
+                />
+              </div>
+
+              {/* Negatives Input */}
+              <div>
+                <label className="block text-sm font-medium text-slate-300 mb-3">
+                  No. of negatives
+                </label>
+                <input 
+                  type="number" 
+                  value={negatives as any} 
+                  onChange={(e) => setNegatives(Number(e.target.value))} 
+                  className="w-full p-4 bg-slate-700 border border-slate-600 rounded-xl focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition-all duration-200 text-white placeholder-slate-400"
+                  placeholder="Enter number of negatives"
+                  min="0"
                 />
               </div>
 
               {error && (
                 <div className={`p-4 rounded-xl ${
-                  error.includes('simulated successfully') 
+                  error.includes('successfully') 
                     ? 'bg-green-500 bg-opacity-20 border border-green-500 border-opacity-30' 
                     : 'bg-red-500 bg-opacity-20 border border-red-500 border-opacity-30'
                 }`}>
                   <div className={`text-sm ${
-                    error.includes('simulated successfully') ? 'text-green-400' : 'text-red-400'
+                    error.includes('successfully') ? 'text-green-400' : 'text-red-400'
                   }`}>
                     {error}
                   </div>
@@ -811,12 +1002,12 @@ function AddStockModal({ onClose, onSuccess, usingDummyData }: { onClose: () => 
               <>
                 <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
                 <span className="font-medium">
-                  {usingDummyData ? 'Simulating...' : 'Transferring...'}
+                  {usingDummyData ? 'Simulating...' : 'Updating...'}
                 </span>
               </>
             ) : (
               <span className="font-medium">
-                {usingDummyData ? 'Simulate Transfer' : 'Transfer Stock'}
+                {usingDummyData ? 'Simulate Update' : 'Update Stock'}
               </span>
             )}
           </button>

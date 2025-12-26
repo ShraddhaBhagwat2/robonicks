@@ -10,6 +10,7 @@ from sqlalchemy import (
     ForeignKey,
     Text,
     func,
+    Boolean,
 )
 from sqlalchemy.orm import relationship
 from database import Base
@@ -96,6 +97,7 @@ class LabResult(Base):
     __tablename__ = "lab_results"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
+    username = Column(String(50),nullable=False)
     date = Column(DateTime, default=datetime.utcnow)
 
     lab_id = Column(Integer, ForeignKey("entities.id"), nullable=False)
@@ -104,8 +106,6 @@ class LabResult(Base):
     distributor_id = Column(Integer, ForeignKey("distributor.id"), nullable=True)
     distributor_code = Column(String(15), ForeignKey("distributor.code"), nullable=True)
 
-    result = Column(Numeric(10, 2), nullable=False)
-    time_ms = Column(Integer, nullable=False)
     created_at = Column(DateTime, server_default=func.current_timestamp())
     code = Column(String(15), unique=True, index=True, nullable=True)
 
@@ -197,13 +197,124 @@ class StockTransaction(Base):
 class StockLabel(Base):
     __tablename__ = "stock_labels"
 
-    id = Column(Integer, primary_key=True, autoincrement=True)
+    id = Column(Integer, primary_key=True, index=True)
+
+    # 🔥 BUSINESS BATCH ID (YOU MISSED THIS)
+    batch_id = Column(String(30), unique=True, index=True, nullable=False)
+
     transaction_id = Column(Integer, ForeignKey("stock_transactions.id"), nullable=True)
-    distributor_code = Column(String(15), ForeignKey("distributor.code"))
+
+    distributor_code = Column(String(15), ForeignKey("distributor.code"), nullable=False)
     distributor_name = Column(String(100), nullable=False)
+
     total_packs = Column(Integer, nullable=False)
     generated_on = Column(DateTime, default=datetime.utcnow)
-    qr_filename = Column(String(255))
+
+    status = Column(String(20), default="inactive")
+    qr_filename = Column(String(255), nullable=True)
 
     transaction = relationship("StockTransaction")
     distributor_rel = relationship("Distributor", foreign_keys=[distributor_code])
+
+
+
+from sqlalchemy import event, text
+from datetime import datetime
+
+@event.listens_for(StockLabel, "before_insert")
+def generate_batch_id(mapper, connection, target):
+    year = datetime.utcnow().year
+
+    result = connection.execute(
+        text(
+            """
+            SELECT COUNT(*) FROM stock_labels
+            WHERE batch_id LIKE :pattern
+            """
+        ),
+        {"pattern": f"BATCH-{year}-%"}
+    ).scalar_one()
+
+    target.batch_id = f"BATCH-{year}-{(result + 1):06d}"
+
+class StockPack(Base):
+    __tablename__ = "stock_packs"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+
+    batch_pk = Column(Integer, ForeignKey("stock_labels.id"), nullable=False)
+    batch_id = Column(String(30), nullable=False)  # 🔥 same business batch id
+
+    pack_number = Column(Integer, nullable=False)
+
+    qr_filename = Column(String(255), nullable=False)
+    qr_payload = Column(Text, nullable=False)
+
+    is_used = Column(Boolean, default=False)
+    used_at = Column(DateTime, nullable=True)
+
+    created_at = Column(DateTime, server_default=func.current_timestamp())
+
+    batch = relationship("StockLabel", backref="packs")
+
+class BatchAssignment(Base):
+    __tablename__ = "batch_assignments"
+
+    id = Column(Integer, primary_key=True, index=True)
+    lab_id = Column(Integer, ForeignKey("entities.id"))
+
+    batch_id = Column(Integer, ForeignKey("stock_labels.id"))
+    distributor_code = Column(String)
+    lab_address = Column(String)
+    assigned_on = Column(DateTime, default=datetime.utcnow)
+
+    stock_label = relationship("StockLabel")
+class Consumption(Base):
+    __tablename__="consumption"
+    id= Column(Integer,primary_key=True,index=True)
+    lab_id = Column(Integer, ForeignKey("entities.id"))
+
+    negative = Column(Integer,nullable=True)
+    positive = Column(Integer,nullable=False)
+    Month = Column(String)
+    peak_time=Column(DateTime)
+    Off_peak_time = Column(DateTime)
+    
+class LocalStockSnapshot(Base):
+    __tablename__ = "local_stock_snapshots"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    lab_id = Column(Integer, ForeignKey("entities.id"))
+
+    # ✅ Full JSON from your table
+    stock_json = Column(Text, nullable=False)
+
+    # ✅ Average consumption
+    average_consumption = Column(Integer)
+
+    # ✅ Sync control
+    synced = Column(Boolean, default=False)
+    retry_count = Column(Integer, default=0)
+    last_sync_at = Column(DateTime, nullable=True)
+
+    created_at = Column(DateTime, server_default=func.current_timestamp())
+    
+    
+    
+class Machine(Base):
+    __tablename__ = "machines"
+
+    id = Column(Integer, primary_key=True)
+    lab_id = Column(Integer, ForeignKey("entities.id"))
+    distributor_code = Column(String(15))
+    created_at = Column(DateTime, server_default=func.current_timestamp())
+    machine_id = Column(String(15), unique=True, index=True, nullable=True)
+    lab = relationship("Entity")
+@event.listens_for(Machine, "after_insert")
+def generate_machine_code(mapper, connection, target):
+    code = f"MAH{target.id:03d}"
+    connection.execute(
+        update(Machine)
+        .where(Machine.id == target.id)
+        .values(machine_id=code)
+    )

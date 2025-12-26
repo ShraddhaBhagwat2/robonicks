@@ -7,16 +7,10 @@ from utils.Auth import hash_password
 router = APIRouter(prefix="/labs",tags=["Labs"])
 
 @router.post("/crt")
-def create_lab(
-    lab: Schemas.LabCreate,
-    db: Session = Depends(get_db),
-):
-    # check duplicate email
-    existing = db.query(models.Entity).filter(models.Entity.email == lab.email).first()
-    if existing:
-        raise HTTPException(status_code=400, detail="Lab with this email already exist")
+@router.post("/crt")
+def create_lab(lab: Schemas.LabCreate, db: Session = Depends(get_db)):
 
-    # create lab entity
+    # Create lab
     new_lab = models.Entity(
         type="lab",
         role="lab",
@@ -29,14 +23,25 @@ def create_lab(
         address4=lab.address4,
         pin=lab.pin,
     )
-
     db.add(new_lab)
     db.commit()
     db.refresh(new_lab)
 
-    # ❗ NO LabResult creation here
+    # Create machine
+    machine = models.Machine(
+        lab_id=new_lab.id,
+        distributor_code=lab.code
+    )
+    db.add(machine)
+    db.commit()
+    db.refresh(machine)
 
-    return {"message": "lab created", "id": new_lab.id}
+    return {
+        "lab_id": new_lab.id,
+        "machine_id": machine.machine_id   # ✅ THIS IS IMPORTANT
+    }
+
+
 
 
 @router.put("/upt/{lab_id}")
@@ -93,3 +98,40 @@ def delete_lab(
     db.commit()
 
     return {"message":"Lab deleted"}
+
+
+@router.get("/get-lab")
+def get_all(
+    db:Session=Depends(get_db),
+    current_user:models.Entity = Depends(get_current_user_payload)
+):
+    if current_user.role!="superadmin":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,detail="Only Superadmin can fetch the lab names")
+    
+    labs=(
+        db.query(
+            models.Entity.id.label("lab_id"),
+            models.Entity.name.label("lab_name"),
+            models.BatchAssignment.lab_address,
+            models.LocalStockSnapshot.stock_json,
+            models.LocalStockSnapshot.average_consumption,
+            models.Consumption.negative
+        )
+        .join(
+            models.BatchAssignment,
+            models.BatchAssignment.lab_address == models.Entity.address4,
+            isouter=True
+        )
+        .join(
+            models.LocalStockSnapshot,
+            isouter=True
+            
+        )
+        .join(
+            models.Consumption,
+            isouter=True
+        )
+        .filter(models.Entity.type=="lab")
+        ,all()
+    )
+    return labs

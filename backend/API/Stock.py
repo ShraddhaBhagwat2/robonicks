@@ -216,109 +216,113 @@ def get_stock_transactions(
         (models.StockTransaction.receiver_id == entity_id)
     ).all()
     return transactions
-class PackData(Schemas.BaseModel):
-    pack_number: int
-    distributor_code: str
-    distributor_name: str
-    timestamp: str
-    type: str = "IVD_PACK"
 
-class QRCodeGenerateRequest(Schemas.BaseModel):
-    distributor_code: str
-    distributor_name: str
-    total_packs: int
-    packs: List[PackData]
 
-class QRCodeResponse(Schemas.BaseModel):
-    pack_number: int
-    distributor_code: str
-    qr_content: str
-    generated_at: str
+# @router.post("/generate-qr-codes")
+# def generate_qr_codes(
+#     request: QRCodeGenerateRequest,
+#     db: Session = Depends(get_db),
+#     current_user: models.Entity = Depends(get_current_user_payload)
+# ):
+#     if current_user.role != "superadmin":
+#         raise HTTPException(status_code=403, detail="Only superadmin can generate QR codes")
 
-class StockLabelResponse(Schemas.BaseModel):
-    id: int
-    distributor_code: str
-    distributor_name: str
-    total_packs: int
-    generated_on: str
-    qr_filename: str
+#     try:
+#         # --- Get Next Incremental Batch ID ---
+#         last_batch = db.query(models.StockLabel).order_by(models.StockLabel.id.desc()).first()
+#         next_batch_id = (last_batch.id + 1) if last_batch else 1
 
-@router.post("/generate-qr-codes")
-def generate_qr_codes(
-    request: QRCodeGenerateRequest,
-    db: Session = Depends(get_db),
-    current_user: models.Entity = Depends(get_current_user_payload)
-):
-    if current_user.role != "superadmin":
-        raise HTTPException(status_code=403, detail="Only superadmin can generate QR codes")
+#         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+#         qr_codes_data = []
 
-    try:
-        batch_id = str(uuid.uuid4())[:8]
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+#         # --- Create Stock Label with Status inactive ---
+#         stock_label = models.StockLabel(
+#             id = next_batch_id,
+#             distributor_code=request.distributor_code,
+#             distributor_name=request.distributor_name,
+#             total_packs=request.total_packs,
+#             generated_on=datetime.now(),
+#             qr_filename=f"batch_{next_batch_id}.png",
+#             status="inactive"
+#         )
 
-        qr_codes_data = []
+#         db.add(stock_label)
+#         db.commit()
+#         db.refresh(stock_label)
 
-        # Create stock label entry
-        stock_label = models.StockLabel(
-            distributor_code=request.distributor_code,
-            distributor_name=request.distributor_name,
-            total_packs=request.total_packs,
-            generated_on=datetime.now(),
-            qr_filename=f"batch_{batch_id}.png",  # not used for packs anymore
-            transaction_id=int(batch_id, 16)
-        )
-        db.add(stock_label)
-        db.commit()
-        db.refresh(stock_label)
+        
+#         for pack in request.packs:
+#             qr_content = {
+#                 "distributorCode": pack.distributor_code,
+#                 "distributorName": pack.distributor_name,
+#                 "packNumber": pack.pack_number,
+#                 "timestamp": pack.timestamp,
+#                 "type": pack.type,
+#                 "batchId": next_batch_id
+#             }
 
-        # Generate QR for each pack
-        for pack in request.packs:
-            qr_content = {
-                "distributorCode": pack.distributor_code,
-                "distributorName": pack.distributor_name,
-                "packNumber": pack.pack_number,
-                "timestamp": pack.timestamp,
-                "type": pack.type,
-                "batchId": batch_id
-            }
-            qr_json_str = json.dumps(qr_content)
+#             qr_json_str = json.dumps(qr_content)
+#             filename = f"{request.distributor_code}_pack{pack.pack_number}_{timestamp}.png"
+#             file_path = os.path.join(QR_DIR, filename)
 
-            # UNIQUE FILENAME PER PACK
-            filename = f"{request.distributor_code}_pack{pack.pack_number}_{timestamp}.png"
-            file_path = os.path.join(QR_DIR, filename)
+#             qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_L)
+#             qr.add_data(qr_json_str)
+#             qr.make(fit=True)
+#             img = qr.make_image(fill_color="black", back_color="white")
+#             img.save(file_path)
 
-            # Generate QR image
-            qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_L)
-            qr.add_data(qr_json_str)
-            qr.make(fit=True)
-            img = qr.make_image(fill_color="black", back_color="white")
-            img.save(file_path)
+#             qr_codes_data.append({
+#                 "pack_number": pack.pack_number,
+#                 "distributor_code": pack.distributor_code,
+#                 "qr_content": qr_json_str,
+#                 "qr_image": filename,
+#                 "generated_at": datetime.now().isoformat()
+#             })
 
-            # Return JSON + filename
-            qr_codes_data.append({
-                "pack_number": pack.pack_number,
-                "distributor_code": pack.distributor_code,
-                "qr_content": qr_json_str,
-                "qr_image": filename,
-                "generated_at": datetime.now().isoformat()
-            })
+#         return {
+#             "message": "QR codes generated",
+#             "batch_id": stock_label.id,
+#             "status": stock_label.status,
+#             "qr_codes": qr_codes_data
+#         }
 
-        return {
-            "message": "QR codes generated",
-            "stock_label": {
-                "id": stock_label.id,
-                "distributor_code": stock_label.distributor_code,
-                "distributor_name": stock_label.distributor_name,
-                "total_packs": stock_label.total_packs,
-                "generated_on": stock_label.generated_on.isoformat(),
-                "qr_filename": stock_label.qr_filename
-            },
-            "qr_codes": qr_codes_data
-        }
+#     except Exception as e:
+#         db.rollback()
+#         raise HTTPException(status_code=500, detail=str(e))
 
-    except Exception as e:
-        db.rollback()
-        raise HTTPException(status_code=500, detail=str(e))
+# @router.post("/activate-batch")
+# def activate_batch(
+#     batch_id:int,
+#     distributor_code:str,
+#     lab_address:str,
+#     db:Session = Depends(get_db),
+#     current_user:models.Entity = Depends(get_current_user_payload)
+# ):
+#     if current_user.role!="superadmin":
+#         raise HTTPException(status_code=403,detail="Only superadmin can access")
+#     db.query(models.StockLabel).update({models.StockLabel.status:"inactive"})
+#     batch =db.query(models.StockLabel).filter(models.StockLabel.id==batch_id).first()
+#     if not batch:
+#         raise HTTPException(status_code=404,detail="Batch not found")
+#     batch.status = "active"
+#     db.commit()
+    
+#     assignment = models.BatchAssignment(
+#         batch_id=batch_id,
+#         distributor_code=distributor_code,
+#         lab_address=lab_address
+#     )
+#     db.add(assignment)
+#     db.commit()
+    
+#     return {
+#         "message":"Batch activated successfully",
+#         "active_batch":batch_id,
+#         "assigned_to":{
+#             "lab_address":lab_address,
+#             "distributor_code":distributor_code
+#         }
+#     }
 
 
 @router.get("/label/{transaction_id}")
@@ -352,3 +356,40 @@ def get_qr(label_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="QR image missing")
 
     return FileResponse(qr_path)
+
+# ---------------------------------------------------------
+#  SYNC ENDPOINT - Receives Data from Machine
+# ---------------------------------------------------------
+class SyncDataRequest(Schemas.BaseModel):
+    machine_id: str
+    stock_json: str
+    consumption_count: int
+
+@router.post("/sync")
+def sync_machine_data(
+    data: SyncDataRequest, 
+    db: Session = Depends(get_db)
+    # Note: You might want to add a machine-specific token auth here later
+):
+    """
+    Receives the 'stock_json' blob from the machine and saves it to the cloud DB.
+    """
+    # 1. Find the Machine (Optional validation)
+    # machine = db.query(models.Machine).filter(models.Machine.machine_id == data.machine_id).first()
+    # if not machine:
+    #     raise HTTPException(status_code=404, detail="Machine not registered")
+
+    # 2. Save the Snapshot to Cloud
+    # We use the same 'LocalStockSnapshot' model on the cloud to mirror the machine state
+    cloud_snapshot = models.LocalStockSnapshot(
+        # lab_id=machine.lab_id, # Uncomment if you want to link to Lab
+        stock_json=data.stock_json,
+        average_consumption=data.consumption_count,
+        synced=True,
+        created_at=datetime.now()
+    )
+    
+    db.add(cloud_snapshot)
+    db.commit()
+    
+    return {"status": "synced", "received_at": datetime.now()}

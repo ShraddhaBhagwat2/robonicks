@@ -19,17 +19,20 @@ class DistributorCreate(BaseModel):
     pin: str
 
 
+from typing import Optional
+
 class LabCreate(BaseModel):
-    code: str
     name: str
     email: EmailStr
-    
-    mobile: Optional[str] = None
+    mobile: str
     address1: str
-    address2: str
+    address2: Optional[str] = None
     address3: Optional[str] = None
     address4: Optional[str] = None
     pin: str
+    code: str   # distributor code
+    machine_id: Optional[str] = None  # ✅ OPTIONAL
+
 
 
 # ---------------------------
@@ -101,6 +104,34 @@ class VerifyOtpRequest(BaseModel):
 class VerifyOtpResponse(BaseModel):
     message: str
 
+class PackData(BaseModel):
+    pack_number: int
+    distributor_code: str
+    distributor_name: str
+    timestamp: str
+    type: str = "IVD_PACK"
+
+class QRCodeGenerateRequest(BaseModel):
+    distributor_code: str
+    distributor_name: str
+    total_packs: int
+    packs: List[PackData]
+
+class QRCodeResponse(BaseModel):
+    pack_number: int
+    distributor_code: str
+    qr_content: str
+    generated_at: str
+
+class StockLabelResponse(BaseModel):
+    id: int
+    distributor_code: str
+    distributor_name: str
+    total_packs: int
+    generated_on: str
+    qr_filename: str
+    
+    
 class PackData(BaseModel):
     pack_number: int
     distributor_code: str

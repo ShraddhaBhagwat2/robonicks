@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 
 // API Base URL - Change this once to update all API calls
-const API_BASE_URL = 'https://robonik-project-production.up.railway.app';
+const API_BASE_URL = 'http://127.0.0.1:8000';
 
 // Types
 interface DistributorFormData {
@@ -77,7 +77,7 @@ const DistributorRegistration: React.FC = () => {
       setDistributors(response.data);
     } catch (error: any) {
       console.error('Error fetching distributors:', error);
-      const errorMessage = error.response?.data?.detail || 'Failed to load distributors list';
+      const errorMessage = formatErrorMessage(error, 'Failed to load distributors list');
       showError(errorMessage);
     }
   };
@@ -85,6 +85,33 @@ const DistributorRegistration: React.FC = () => {
   useEffect(() => {
     fetchDistributors();
   }, []);
+
+  // Normalize API error payloads into user-friendly strings
+  const formatErrorMessage = (error: any, fallback = 'An error occurred. Please try again.'): string => {
+    const detail = error?.response?.data?.detail;
+
+    // FastAPI-style validation errors (422) often return an array of detail objects
+    if (Array.isArray(detail)) {
+      const messages = detail
+        .map((d: any) => d?.msg || d?.detail || (typeof d === 'string' ? d : JSON.stringify(d)))
+        .filter(Boolean);
+      if (messages.length) return messages.join('; ');
+    }
+
+    // If detail is a plain string, use it
+    if (typeof detail === 'string') {
+      return detail;
+    }
+
+    // For any other object detail, stringify to avoid React rendering errors
+    if (detail && typeof detail === 'object') {
+      return JSON.stringify(detail);
+    }
+
+    // Fall back to a generic error message or Axios message
+    if (error?.message) return error.message;
+    return fallback;
+  };
 
   // Show error popup at top of screen
   const showError = (message: string) => {
@@ -197,6 +224,15 @@ const DistributorRegistration: React.FC = () => {
     setFieldErrors({});
   };
 
+  const handleSearchTypeChange = (type: SearchType) => {
+    setSearchType(type);
+    setSearchValue('');
+    setSelectedDistributor('');
+    setSearchResults([]);
+    setShowSearchResults(false);
+    setShowDropdown(type === 'dropdown');
+  };
+
   const handleSearchSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
@@ -256,11 +292,13 @@ const DistributorRegistration: React.FC = () => {
           errorMessage = 'You do not have permission to access distributor data.';
         } else if (error.response.status === 400) {
           errorMessage = error.response.data.detail || 'Invalid search request.';
-        } else if (error.response.data?.detail) {
-          errorMessage = error.response.data.detail;
+        } else {
+          errorMessage = formatErrorMessage(error, errorMessage);
         }
       } else if (error.request) {
         errorMessage = 'Network error. Please check your connection and try again.';
+      } else {
+        errorMessage = formatErrorMessage(error, errorMessage);
       }
       
       showError(errorMessage);
@@ -274,12 +312,12 @@ const DistributorRegistration: React.FC = () => {
     setFormData({
       name: distributor.name,
       email: distributor.email,
-      mobile: distributor.mobile,
+      mobile: distributor.mobile?.toString() || '',
       address1: distributor.address1 || '',
       address2: distributor.address2 || '',
       address3: distributor.address3 || '',
       address4: distributor.address4 || '',
-      pin: distributor.pin || ''
+      pin: distributor.pin?.toString() || ''
     });
     setShowEditSearchPopup(false);
     setShowEditForm(true);
@@ -302,12 +340,12 @@ const DistributorRegistration: React.FC = () => {
     setFormData({
       name: distributor.name,
       email: distributor.email,
-      mobile: distributor.mobile,
+      mobile: distributor.mobile?.toString() || '',
       address1: distributor.address1 || '',
       address2: distributor.address2 || '',
       address3: distributor.address3 || '',
       address4: distributor.address4 || '',
-      pin: distributor.pin || ''
+      pin: distributor.pin?.toString() || ''
     });
     setShowEditSearchPopup(false);
     setShowEditForm(true);
@@ -320,15 +358,17 @@ const DistributorRegistration: React.FC = () => {
   // Validate form before submission
   const validateForm = (): boolean => {
     const errors: {[key: string]: string} = {};
+    const mobileStr = formData.mobile !== undefined && formData.mobile !== null ? formData.mobile.toString() : '';
+    const pinStr = formData.pin !== undefined && formData.pin !== null ? formData.pin.toString() : '';
 
     // Validate mobile number
-    const mobileError = validateNumericField('Mobile Number', formData.mobile);
+    const mobileError = validateNumericField('Mobile Number', mobileStr);
     if (mobileError) {
       errors.mobile = mobileError;
     }
 
     // Validate PIN code
-    const pinError = validateNumericField('PIN Code', formData.pin);
+    const pinError = validateNumericField('PIN Code', pinStr);
     if (pinError) {
       errors.pin = pinError;
     }
@@ -340,13 +380,13 @@ const DistributorRegistration: React.FC = () => {
     if (!formData.email.trim()) {
       errors.email = 'Email is required';
     }
-    if (!formData.mobile.trim()) {
+    if (!mobileStr.trim()) {
       errors.mobile = 'Mobile number is required';
     }
     if (!formData.address1.trim()) {
       errors.address1 = 'Address line 1 is required';
     }
-    if (!formData.pin.trim()) {
+    if (!pinStr.trim()) {
       errors.pin = 'PIN code is required';
     }
 
@@ -369,11 +409,16 @@ const DistributorRegistration: React.FC = () => {
 
     try {
       const token = getAuthToken();
+      const payload = {
+        ...formData,
+        mobile: formData.mobile?.toString() ?? '',
+        pin: formData.pin?.toString() ?? ''
+      };
       
       if (isEdit && editingDistributor) {
         await axios.put(
           `${API_BASE_URL}/dis/dist/${editingDistributor.code}`,
-          formData,
+          payload,
           {
             headers: { Authorization: `Bearer ${token}` }
           }
@@ -382,7 +427,7 @@ const DistributorRegistration: React.FC = () => {
       } else {
         const response = await axios.post(
           `${API_BASE_URL}/dis/dist`,
-          formData,
+          payload,
           {
             headers: { Authorization: `Bearer ${token}` }
           }
@@ -424,11 +469,13 @@ const DistributorRegistration: React.FC = () => {
           errorMessage = 'Distributor not found.';
         } else if (error.response.status === 409) {
           errorMessage = error.response.data.detail || 'A distributor with this email already exists.';
-        } else if (error.response.data?.detail) {
-          errorMessage = error.response.data.detail;
+        } else {
+          errorMessage = formatErrorMessage(error, errorMessage);
         }
       } else if (error.request) {
         errorMessage = 'Network error. Please check your connection and try again.';
+      } else {
+        errorMessage = formatErrorMessage(error, errorMessage);
       }
       
       showError(errorMessage);
@@ -458,9 +505,13 @@ const DistributorRegistration: React.FC = () => {
           errorMessage = 'Distributor not found. It may have been already deleted.';
         } else if (error.response.status === 403) {
           errorMessage = 'Permission denied. Only superadmin can delete distributors.';
-        } else if (error.response.data?.detail) {
-          errorMessage = error.response.data.detail;
+        } else {
+          errorMessage = formatErrorMessage(error, errorMessage);
         }
+      } else if (error.request) {
+        errorMessage = 'Network error. Please check your connection and try again.';
+      } else {
+        errorMessage = formatErrorMessage(error, errorMessage);
       }
       
       showError(errorMessage);
@@ -644,7 +695,7 @@ const DistributorRegistration: React.FC = () => {
               <div className="flex mb-6 bg-slate-700 rounded-xl p-1">
                 <button
                   type="button"
-                  onClick={() => setSearchType('code')}
+                  onClick={() => handleSearchTypeChange('code')}
                   className={`flex-1 py-3 px-4 rounded-lg font-medium transition duration-200 ${
                     searchType === 'code'
                       ? 'bg-slate-600 text-emerald-400 shadow-sm border border-emerald-500 border-opacity-30'
@@ -655,7 +706,7 @@ const DistributorRegistration: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setSearchType('name')}
+                  onClick={() => handleSearchTypeChange('name')}
                   className={`flex-1 py-3 px-4 rounded-lg font-medium transition duration-200 ${
                     searchType === 'name'
                       ? 'bg-slate-600 text-emerald-400 shadow-sm border border-emerald-500 border-opacity-30'
@@ -666,7 +717,7 @@ const DistributorRegistration: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setSearchType('dropdown')}
+                  onClick={() => handleSearchTypeChange('dropdown')}
                   className={`flex-1 py-3 px-4 rounded-lg font-medium transition duration-200 ${
                     searchType === 'dropdown'
                       ? 'bg-slate-600 text-emerald-400 shadow-sm border border-emerald-500 border-opacity-30'
