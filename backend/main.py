@@ -5,7 +5,7 @@ from database import engine
 import uvicorn
 from API import distributor,Auth,Labs,Stock,OTP,QRid
 from sqlalchemy import text
-
+import analytics
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI()
@@ -22,5 +22,6 @@ app.include_router(Labs.router)
 app.include_router(Stock.router)
 app.include_router(OTP.router)
 app.include_router(QRid.router)
+app.include_router(analytics.router)
 if __name__=="__main__":
     uvicorn.run("main:app",host="127.0.0.1",port=8000,reload=True)
