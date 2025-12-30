@@ -318,3 +318,76 @@ def generate_machine_code(mapper, connection, target):
         .where(Machine.id == target.id)
         .values(machine_id=code)
     )
+
+    
+    # ... (Paste the rest of the huge schema you shared earlier here) ...
+class TestResult(Base):
+    __tablename__ = "test_results"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+
+    # Sample identification
+    sample_id = Column(String(50), nullable=False, index=True)
+    patient_id = Column(String(50), nullable=True)
+    patient_name = Column(String(200), nullable=True)
+    
+    # Patient demographics
+    patient_first_name = Column(String(100), nullable=True)
+    patient_last_name = Column(String(100), nullable=True)
+    patient_dob = Column(String(20), nullable=True)
+    patient_gender = Column(String(10), nullable=True)
+    patient_phone = Column(String(20), nullable=True)
+    
+    # Test information
+    test_name = Column(String(100), nullable=False)
+    test_code = Column(String(50), nullable=True)
+    loinc_code = Column(String(50), nullable=True)
+    
+    # Test results
+    result_value = Column(String(100), nullable=True)
+    result_unit = Column(String(50), nullable=True)
+    reference_range = Column(String(100), nullable=True)
+    abnormal_flag = Column(String(10), nullable=True)
+    result_status = Column(String(10), default='F')
+    
+    # Parasite-specific results
+    parasite_detected = Column(Boolean, default=False)
+    parasite_species = Column(String(200), nullable=True)
+    parasite_count = Column(Integer, nullable=True)
+    microscopy_findings = Column(Text, nullable=True)
+    
+    # Multiple observations (JSON format)
+    observations_json = Column(Text, nullable=True)
+    
+    # Order information
+    order_number = Column(String(50), nullable=True)
+    ordering_provider = Column(String(200), nullable=True)
+    
+    # Device information
+    device_id = Column(String(50), nullable=True)
+    operator_id = Column(String(50), nullable=True)
+    
+    # Timestamps
+    sample_collected_at = Column(DateTime, nullable=True)
+    test_performed_at = Column(DateTime, default=datetime.utcnow)
+    result_reported_at = Column(DateTime, nullable=True)
+    
+    # Record creation time (Cloud timestamp)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    
+    # Protocol messages
+    hl7_message = Column(Text, nullable=True)
+    astm_message = Column(Text, nullable=True)
+    
+    # Transmission status (Cloud Logic)
+    transmitted = Column(Boolean, default=False)
+    transmitted_at = Column(DateTime, nullable=True)
+    transmission_protocol = Column(String(10), nullable=True)
+    transmission_status = Column(String(50), nullable=True)
+    
+    # Sync status
+    # Note: On Cloud, 'synced' usually means "Synced to Hospital System" 
+    # or it can be ignored since this IS the destination.
+    synced = Column(Boolean, default=True) 
+    sync_attempts = Column(Integer, default=0)
+    last_sync_at = Column(DateTime, nullable=True)

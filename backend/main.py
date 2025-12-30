@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from models import Base
 from database import engine
 import uvicorn
-from API import distributor,Auth,Labs,Stock,OTP,QRid
+from API import distributor,Auth,Labs,Stock,OTP,QRid, sync_routes
 from sqlalchemy import text
 import analytics
 Base.metadata.create_all(bind=engine)
@@ -23,5 +23,6 @@ app.include_router(Stock.router)
 app.include_router(OTP.router)
 app.include_router(QRid.router)
 app.include_router(analytics.router)
+app.include_router(sync_routes.router)
 if __name__=="__main__":
     uvicorn.run("main:app",host="127.0.0.1",port=8000,reload=True)
