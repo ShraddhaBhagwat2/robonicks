@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 
 import LoginPage from './pages/Auth/Login';
 import DashboardPage from './pages/IVD/Dashboard';
+import LabRegistration from './pages/Lab/LabRegistration';
 import ControlPanel from './pages/IVD/Dashboard';
 import IvdServer from './pages/IVD/IvdServer';
 import DistributorRegistration from './pages/Distributor/DistributorRegistration';
@@ -21,6 +22,7 @@ function App() {
           <Route path="/dashboard" element={<ControlPanel />} />
           <Route path="/server" element={<IvdServer/>}/>
           <Route path="/DisReg" element={<DistributorRegistration/>}/>
+          <Route path="/PreRegLab" element={<LabRegistration/>}/>
           <Route path="/Summary" element={<SummaryStock/>}/>
           <Route path="/Labdata" element={<GenerateQrCode/>}/>
           <Route path="/" element={<Navigate to="/login" replace />} />

@@ -19,8 +19,9 @@ def create_lab(lab: Schemas.LabCreate, db: Session = Depends(get_db)):
         mobile=lab.mobile,
         address1=lab.address1,
         address2=lab.address2,
-        address3=lab.address3,
-        address4=lab.address4,
+        city=lab.city,       # New
+        state=lab.state,     # New
+        country=lab.country,
         pin=lab.pin,
     )
     db.add(new_lab)
@@ -69,8 +70,9 @@ def update_lab(
     db_lab.mobile = lab.mobile
     db_lab.address1 = lab.address1
     db_lab.address2 = lab.address2
-    db_lab.address3 = lab.address3
-    db_lab.address4 = lab.address4
+    db_lab.city = lab.city
+    db_lab.state = lab.state
+    db_lab.country = lab.country
     db_lab.pin = lab.pin
     db_lab.code = lab.code
 

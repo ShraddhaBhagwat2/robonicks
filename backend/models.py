@@ -30,8 +30,9 @@ class Entity(Base):
     mobile = Column(BigInteger)
     address1 = Column(String(20))
     address2 = Column(String(20))
-    address3 = Column(String(20))
-    address4 = Column(String(20))
+    city = Column(String(50))     # Map this from PendingInstallation.city
+    state = Column(String(50))    # Map this from PendingInstallation.state
+    country = Column(String(50))
     pin = Column(Integer)
     role = Column(String(20), nullable=False)
 
@@ -391,3 +392,26 @@ class TestResult(Base):
     synced = Column(Boolean, default=True) 
     sync_attempts = Column(Integer, default=0)
     last_sync_at = Column(DateTime, nullable=True)
+
+# Add this Enum near the top with your other Enums
+class InstallStatus(str, enum.Enum):
+    PENDING = "PENDING"
+    COMPLETED = "COMPLETED"
+
+# Add this NEW Class to models.py
+class MachineRegistry(Base):
+    __tablename__ = "machine_registry"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    
+    # These match your machine_config.txt from the machine side
+    machine_code = Column(String, unique=True, index=True) 
+    distributor_code = Column(String)
+    lab_name = Column(String)
+    
+    # This is what the server tracks (INACTIVE -> ACTIVE)
+    status = Column(String, default="INACTIVE") 
+    otp = Column(String, nullable=True)
+    # ✅ Fixed: Removed 'datetime.datetime'
+    created_at = Column(DateTime, default=datetime.utcnow) 
+    updated_at = Column(DateTime, default=datetime.utcnow)

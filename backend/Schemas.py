@@ -5,21 +5,21 @@ from typing import Optional,List
 # ---------------------------
 # Distributor / Lab Schemas
 # ---------------------------
-
 class DistributorCreate(BaseModel):
-    
     name: str
     email: EmailStr
-   
+    
     mobile: Optional[str] = None
     address1: str
-    address2: str
-    address3: Optional[str] = None
-    address4: Optional[str] = None
+    address2: Optional[str] = None # Changed to Optional to match your logic
+    
+    # ✅ UPDATED: Matches your new Database columns
+    city: str
+    state: str
+    country: str
+    
     pin: str
 
-
-from typing import Optional
 
 class LabCreate(BaseModel):
     name: str
@@ -27,11 +27,15 @@ class LabCreate(BaseModel):
     mobile: str
     address1: str
     address2: Optional[str] = None
-    address3: Optional[str] = None
-    address4: Optional[str] = None
+    
+    # ✅ UPDATED: Matches your new Database columns
+    city: str
+    state: str
+    country: str
+    
     pin: str
     code: str   # distributor code
-    machine_id: Optional[str] = None  # ✅ OPTIONAL
+    machine_id: Optional[str] = None  # ✅ OPTIONAL # ✅ OPTIONAL
 
 
 
@@ -158,3 +162,6 @@ class StockLabelResponse(BaseModel):
     total_packs: int
     generated_on: str
     qr_filename: str
+class LoadReagentRequest(BaseModel):
+    machine_code: str
+    qr_payload: str

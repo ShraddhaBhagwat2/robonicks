@@ -23,8 +23,9 @@ def create_superadmin():
         mobile=None,
         address1=None,
         address2=None,
-        address3=None,
-        address4=None,
+        city=None,
+        state=None,
+        country=None,
         pin=None,
     )
 

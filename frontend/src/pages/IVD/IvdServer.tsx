@@ -64,6 +64,19 @@ const IvdServer: React.FC = () => {
       badge: 'New'
     },
     {
+      id: 'lab-registration',
+      title: 'Lab Registration',
+      description: 'Pre-register new labs & generate Machine IDs',
+      icon: (
+        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+        </svg>
+      ),
+      color: 'indigo',
+      path: '/PreRegLab', // Make sure this matches your Route in App.js
+      badge: 'Admin'
+    },
+    {
       id: 'lab-data',
       title: 'Lab Data',
       description: 'View and manage laboratory test data',

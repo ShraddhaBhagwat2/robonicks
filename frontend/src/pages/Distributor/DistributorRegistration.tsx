@@ -5,6 +5,150 @@ import axios from 'axios';
 // API Base URL - Change this once to update all API calls
 const API_BASE_URL = 'http://127.0.0.1:8000';
 
+
+const LOCATION_DATA: { [key: string]: string[] } = {
+  "Andhra Pradesh": [
+    "Visakhapatnam", "Vijayawada", "Guntur", "Nellore", "Kurnool", "Rajahmundry",
+    "Tirupati", "Kakinada", "Kadapa", "Anantapur", "Vizianagaram", "Eluru",
+    "Ongole", "Nandyal", "Machilipatnam", "Adoni", "Tenali", "Proddatur", "Chittoor"
+  ],
+  "Arunachal Pradesh": [
+    "Itanagar", "Tawang", "Pasighat", "Ziro", "Bomdila", "Roing", "Tezu", "Naharlagun"
+  ],
+  "Assam": [
+    "Guwahati", "Silchar", "Dibrugarh", "Jorhat", "Nagaon", "Tinsukia", "Tezpur",
+    "Bongaigaon", "Diphu", "Dhubri", "North Lakhimpur", "Karimganj", "Goalpara"
+  ],
+  "Bihar": [
+    "Patna", "Gaya", "Bhagalpur", "Muzaffarpur", "Purnia", "Darbhanga", "Bihar Sharif",
+    "Arrah", "Begusarai", "Katihar", "Munger", "Chhapra", "Danapur", "Saharsa", "Hajipur",
+    "Sasaram", "Dehri", "Siwan", "Motihari", "Nawada", "Bagaha", "Buxar", "Kishanganj"
+  ],
+  "Chhattisgarh": [
+    "Raipur", "Bhilai", "Bilaspur", "Korba", "Rajnandgaon", "Raigarh", "Jagdalpur",
+    "Ambikapur", "Dhamtari", "Chirmiri", "Bhatapara", "Durg"
+  ],
+  "Goa": [
+    "Panaji", "Vasco da Gama", "Margao", "Mapusa", "Ponda", "Bicholim", "Curchorem"
+  ],
+  "Gujarat": [
+    "Ahmedabad", "Surat", "Vadodara", "Rajkot", "Bhavnagar", "Jamnagar", "Junagadh",
+    "Gandhinagar", "Gandhidham", "Anand", "Navsari", "Morbi", "Nadiad", "Surendranagar",
+    "Bharuch", "Mehsana", "Bhuj", "Porbandar", "Palanpur", "Valsad", "Vapi", "Gondal",
+    "Veraval", "Godhra", "Patan"
+  ],
+  "Haryana": [
+    "Faridabad", "Gurugram", "Panipat", "Ambala", "Yamunanagar", "Rohtak", "Hisar",
+    "Karnal", "Sonipat", "Panchkula", "Bhiwani", "Sirsa", "Bahadurgarh", "Jind",
+    "Thanesar", "Kaithal", "Rewari", "Palwal"
+  ],
+  "Himachal Pradesh": [
+    "Shimla", "Dharamshala", "Solan", "Mandi", "Palampur", "Baddi", "Nahan",
+    "Paonta Sahib", "Sundarnagar", "Chamba", "Una", "Kullu", "Hamirpur", "Bilaspur"
+  ],
+  "Jharkhand": [
+    "Jamshedpur", "Dhanbad", "Ranchi", "Bokaro Steel City", "Deoghar", "Phusro",
+    "Hazaribagh", "Giridih", "Ramgarh", "Medininagar", "Chirkunda"
+  ],
+  "Karnataka": [
+    "Bengaluru", "Mysuru", "Hubballi-Dharwad", "Mangaluru", "Belagavi", "Kalaburagi",
+    "Davanagere", "Ballari", "Vijayapura", "Shivamogga", "Tumakuru", "Raichur",
+    "Bidar", "Hospet", "Gadag-Betigeri", "Robertsonpet", "Hassan", "Bhadravati",
+    "Chitradurga", "Udupi", "Kolar", "Mandya", "Chikkamagaluru"
+  ],
+  "Kerala": [
+    "Thiruvananthapuram", "Kochi", "Kozhikode", "Kollam", "Thrissur", "Alappuzha",
+    "Palakkad", "Malappuram", "Manjeri", "Thalassery", "Ponnani", "Vatakara",
+    "Kanhangad", "Payyanur", "Koyilandy"
+  ],
+  "Madhya Pradesh": [
+    "Indore", "Bhopal", "Jabalpur", "Gwalior", "Ujjain", "Sagar", "Dewas", "Satna",
+    "Ratlam", "Rewa", "Murwara", "Singrauli", "Burhanpur", "Khandwa", "Bhind",
+    "Chhindwara", "Guna", "Shivpuri", "Vidisha", "Chhatarpur", "Damoh", "Mandsaur"
+  ],
+  "Maharashtra": [
+    "Mumbai", "Pune", "Nagpur", "Thane", "Pimpri-Chinchwad", "Nashik", "Kalyan-Dombivali",
+    "Vasai-Virar", "Aurangabad", "Navi Mumbai", "Solapur", "Mira-Bhayandar", "Bhiwandi",
+    "Jalgaon", "Amravati", "Nanded", "Kolhapur", "Akola", "Ulhasnagar", "Sangli-Miraj-Kupwad",
+    "Malegaon", "Jalna", "Latur", "Dhule", "Ahmednagar", "Chandrapur", "Parbhani",
+    "Ichalkaranji", "Ambarnath", "Bhusawal", "Panvel", "Beed", "Gondia", "Satara",
+    "Yavatmal", "Achalpur"
+  ],
+  "Manipur": [
+    "Imphal", "Thoubal", "Kakching", "Lilong", "Mayang Imphal", "Bishnupur", "Churachandpur"
+  ],
+  "Meghalaya": [
+    "Shillong", "Tura", "Jowai", "Nongpoh", "Williamnagar", "Baghmara"
+  ],
+  "Mizoram": [
+    "Aizawl", "Lunglei", "Saiha", "Champhai", "Kolasib", "Serchhip"
+  ],
+  "Nagaland": [
+    "Dimapur", "Kohima", "Mokokchung", "Tuensang", "Wokha", "Zunheboto"
+  ],
+  "Odisha": [
+    "Bhubaneswar", "Cuttack", "Rourkela", "Berhampur", "Sambalpur", "Puri", "Balasore",
+    "Bhadrak", "Baripada", "Jharsuguda", "Jeypore", "Bargarh", "Rayagada"
+  ],
+  "Punjab": [
+    "Ludhiana", "Amritsar", "Jalandhar", "Patiala", "Bathinda", "Hoshiarpur", "Mohali",
+    "Batala", "Pathankot", "Moga", "Abohar", "Malerkotla", "Khanna", "Phagwara",
+    "Muktsar", "Barnala", "Rajpura", "Firozpur", "Kapurthala"
+  ],
+  "Rajasthan": [
+    "Jaipur", "Jodhpur", "Kota", "Bikaner", "Ajmer", "Udaipur", "Bhilwara", "Alwar",
+    "Bharatpur", "Sri Ganganagar", "Sikar", "Pali", "Tonk", "Kishangarh", "Beawar",
+    "Hanumangarh", "Dholpur", "Sawai Madhopur", "Churu", "Gangapur", "Jhunjhunu",
+    "Baran", "Chittorgarh", "Makrana", "Nagaur", "Banswara"
+  ],
+  "Sikkim": [
+    "Gangtok", "Namchi", "Gyalshing", "Mangan", "Singtam", "Rangpo"
+  ],
+  "Tamil Nadu": [
+    "Chennai", "Coimbatore", "Madurai", "Tiruchirappalli", "Tiruppur", "Salem",
+    "Erode", "Tirunelveli", "Vellore", "Thoothukkudi", "Dindigul", "Thanjavur",
+    "Ranipet", "Sivakasi", "Karur", "Udhagamandalam", "Hosur", "Nagercoil",
+    "Kanchipuram", "Kumarapalayam", "Karaikudi", "Neyveli", "Cuddalore", "Kumbakonam",
+    "Tiruvannamalai", "Pollachi"
+  ],
+  "Telangana": [
+    "Hyderabad", "Warangal", "Nizamabad", "Khammam", "Karimnagar", "Ramagundam",
+    "Mahbubnagar", "Nalgonda", "Adilabad", "Suryapet", "Miryalaguda", "Jagtial",
+    "Mancherial", "Kothagudem"
+  ],
+  "Tripura": [
+    "Agartala", "Dharmanagar", "Udaipur", "Kailasahar", "Bishalgarh", "Teliamura",
+    "Khowai", "Belonia"
+  ],
+  "Uttar Pradesh": [
+    "Lucknow", "Kanpur", "Ghaziabad", "Agra", "Meerut", "Varanasi", "Prayagraj",
+    "Bareilly", "Aligarh", "Moradabad", "Saharanpur", "Gorakhpur", "Noida", "Firozabad",
+    "Jhansi", "Muzaffarnagar", "Mathura", "Ayodhya", "Rampur", "Shahjahanpur",
+    "Farrukhabad", "Maunath Bhanjan", "Hapur", "Etawah", "Mirzapur", "Bulandshahr",
+    "Sambhal", "Amroha", "Hardoi", "Fatehpur", "Raebareli", "Orai", "Sitapur",
+    "Bahraich", "Modinagar", "Unnao", "Jaunpur"
+  ],
+  "Uttarakhand": [
+    "Dehradun", "Haridwar", "Roorkee", "Haldwani", "Rudrapur", "Kashipur", "Rishikesh",
+    "Nainital", "Srinagar", "Pithoragarh", "Ramnagar", "Kichha", "Manglaur"
+  ],
+  "West Bengal": [
+    "Kolkata", "Howrah", "Asansol", "Siliguri", "Durgapur", "Bardhaman", "Malda",
+    "Baharampur", "Habra", "Kharagpur", "Shantipur", "Dankuni", "Dhulian", "Ranaghat",
+    "Haldia", "Raiganj", "Krishnanagar", "Nabadwip", "Midnapore", "Balurghat",
+    "Basirhat", "Bankura", "Chakdaha", "Darjeeling", "Alipurduar", "Purulia",
+    "Jangipur", "Bangaon", "Cooch Behar"
+  ],
+  "Andaman and Nicobar Islands": ["Port Blair"],
+  "Chandigarh": ["Chandigarh"],
+  "Dadra and Nagar Haveli and Daman and Diu": ["Daman", "Diu", "Silvassa"],
+  "Delhi": ["New Delhi", "Delhi", "Narela", "Bawana", "Alipur"],
+  "Jammu and Kashmir": ["Srinagar", "Jammu", "Anantnag", "Baramulla", "Kathua", "Sopore", "Udhampur"],
+  "Ladakh": ["Leh", "Kargil"],
+  "Lakshadweep": ["Kavaratti", "Minicoy"],
+  "Puducherry": ["Puducherry", "Karaikal", "Mahe", "Yanam"]
+}
+// Types
 // Types
 interface DistributorFormData {
   name: string;
@@ -12,8 +156,9 @@ interface DistributorFormData {
   mobile: string;
   address1: string;
   address2: string;
-  address3: string;
-  address4: string;
+  country: string; // NEW
+  state: string;   // NEW
+  city: string;    // NEW
   pin: string;
 }
 
@@ -25,8 +170,9 @@ interface Distributor {
   code: string;
   address1: string;
   address2: string;
-  address3: string;
-  address4: string;
+  country: string; // NEW
+  state: string;   // NEW
+  city: string;    // NEW
   pin: string;
 }
 
@@ -48,8 +194,9 @@ const DistributorRegistration: React.FC = () => {
     mobile: '',
     address1: '',
     address2: '',
-    address3: '',
-    address4: '',
+    country: 'India', // Locked to India
+    state: '',
+    city: '',
     pin: ''
   });
   const [isLoading, setIsLoading] = useState(false);
@@ -60,7 +207,7 @@ const DistributorRegistration: React.FC = () => {
   const [listSearchTerm, setListSearchTerm] = useState('');
   const [selectedDistributor, setSelectedDistributor] = useState('');
   const [showDropdown, setShowDropdown] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<{[key: string]: string}>({});
+  const [fieldErrors, setFieldErrors] = useState<{ [key: string]: string }>({});
 
   // Get auth token
   const getAuthToken = () => {
@@ -132,29 +279,29 @@ const DistributorRegistration: React.FC = () => {
   // Validate numeric fields
   const validateNumericField = (fieldName: string, value: string): string => {
     if (!value) return '';
-    
+
     // Check if value contains only numbers
     if (!/^\d+$/.test(value)) {
       return `${fieldName} must contain only numbers`;
     }
-    
+
     // Additional validation for mobile number length
     if (fieldName === 'Mobile Number' && value.length !== 10) {
       return 'Mobile number must be exactly 10 digits';
     }
-    
+
     // Additional validation for PIN code length
     if (fieldName === 'PIN Code' && value.length !== 6) {
       return 'PIN code must be exactly 6 digits';
     }
-    
+
     return '';
   };
 
   // Handle input change with validation
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
-    
+
     // Clear field-specific error when user starts typing
     if (fieldErrors[name]) {
       setFieldErrors(prev => ({
@@ -167,7 +314,7 @@ const DistributorRegistration: React.FC = () => {
     if (name === 'mobile' || name === 'pin') {
       // Allow only numbers
       const numericValue = value.replace(/[^\d]/g, '');
-      
+
       setFormData(prev => ({
         ...prev,
         [name]: numericValue
@@ -176,7 +323,7 @@ const DistributorRegistration: React.FC = () => {
       // Validate the numeric field
       const fieldName = name === 'mobile' ? 'Mobile Number' : 'PIN Code';
       const error = validateNumericField(fieldName, numericValue);
-      
+
       if (error) {
         setFieldErrors(prev => ({
           ...prev,
@@ -223,7 +370,13 @@ const DistributorRegistration: React.FC = () => {
     setShowDropdown(false);
     setFieldErrors({});
   };
-
+  const handleStateChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    setFormData(prev => ({
+      ...prev,
+      state: e.target.value,
+      city: '' // Reset city when state changes
+    }));
+  };
   const handleSearchTypeChange = (type: SearchType) => {
     setSearchType(type);
     setSearchValue('');
@@ -235,12 +388,12 @@ const DistributorRegistration: React.FC = () => {
 
   const handleSearchSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (searchType === 'dropdown' && !selectedDistributor) {
       showError('Please select a distributor from the dropdown');
       return;
     }
-    
+
     if ((searchType === 'code' || searchType === 'name') && !searchValue.trim()) {
       showError(`Please enter a ${searchType === 'code' ? 'distributor code' : 'distributor name'}`);
       return;
@@ -260,7 +413,7 @@ const DistributorRegistration: React.FC = () => {
         const response = await axios.get(url, {
           headers: { Authorization: `Bearer ${token}` }
         });
-        
+
         const distributorData = response.data;
         setSearchResults([distributorData]);
         setShowSearchResults(true);
@@ -269,11 +422,11 @@ const DistributorRegistration: React.FC = () => {
         const response = await axios.get(url, {
           headers: { Authorization: `Bearer ${token}` }
         });
-        
+
         setSearchResults(response.data);
         setShowSearchResults(true);
       } else if (searchType === 'dropdown') {
-        const selected = distributors.find(d => 
+        const selected = distributors.find(d =>
           d.code === selectedDistributor.split(' - ')[0] || d.name === selectedDistributor.split(' - ')[1]
         );
         if (selected) {
@@ -284,7 +437,7 @@ const DistributorRegistration: React.FC = () => {
     } catch (error: any) {
       console.error('Search error:', error);
       let errorMessage = 'Failed to search distributors. Please try again.';
-      
+
       if (error.response) {
         if (error.response.status === 404) {
           errorMessage = 'No distributors found. Please check your search criteria.';
@@ -300,7 +453,7 @@ const DistributorRegistration: React.FC = () => {
       } else {
         errorMessage = formatErrorMessage(error, errorMessage);
       }
-      
+
       showError(errorMessage);
     } finally {
       setIsLoading(false);
@@ -315,8 +468,9 @@ const DistributorRegistration: React.FC = () => {
       mobile: distributor.mobile?.toString() || '',
       address1: distributor.address1 || '',
       address2: distributor.address2 || '',
-      address3: distributor.address3 || '',
-      address4: distributor.address4 || '',
+      country: distributor.country || 'India',
+      state: distributor.state || '',
+      city: distributor.city || '',
       pin: distributor.pin?.toString() || ''
     });
     setShowEditSearchPopup(false);
@@ -329,7 +483,7 @@ const DistributorRegistration: React.FC = () => {
   const handleDropdownSelect = (distributor: Distributor) => {
     setSelectedDistributor(`${distributor.code} - ${distributor.name}`);
     setShowDropdown(false);
-    
+
     setSearchType('dropdown');
     setSearchResults([distributor]);
     setShowSearchResults(true);
@@ -343,9 +497,11 @@ const DistributorRegistration: React.FC = () => {
       mobile: distributor.mobile?.toString() || '',
       address1: distributor.address1 || '',
       address2: distributor.address2 || '',
-      address3: distributor.address3 || '',
-      address4: distributor.address4 || '',
+      country: distributor.country || 'India',
+      state: distributor.state || '',
+      city: distributor.city || '',
       pin: distributor.pin?.toString() || ''
+
     });
     setShowEditSearchPopup(false);
     setShowEditForm(true);
@@ -357,7 +513,7 @@ const DistributorRegistration: React.FC = () => {
 
   // Validate form before submission
   const validateForm = (): boolean => {
-    const errors: {[key: string]: string} = {};
+    const errors: { [key: string]: string } = {};
     const mobileStr = formData.mobile !== undefined && formData.mobile !== null ? formData.mobile.toString() : '';
     const pinStr = formData.pin !== undefined && formData.pin !== null ? formData.pin.toString() : '';
 
@@ -396,7 +552,7 @@ const DistributorRegistration: React.FC = () => {
 
   const handleFormSubmit = async (e: React.FormEvent, isEdit: boolean) => {
     e.preventDefault();
-    
+
     // Validate form before submission
     if (!validateForm()) {
       showError('Please fix the validation errors before submitting');
@@ -414,7 +570,7 @@ const DistributorRegistration: React.FC = () => {
         mobile: formData.mobile?.toString() ?? '',
         pin: formData.pin?.toString() ?? ''
       };
-      
+
       if (isEdit && editingDistributor) {
         await axios.put(
           `${API_BASE_URL}/dis/dist/${editingDistributor.code}`,
@@ -441,12 +597,14 @@ const DistributorRegistration: React.FC = () => {
         mobile: '',
         address1: '',
         address2: '',
-        address3: '',
-        address4: '',
+
+        country: 'India',
+        state: '',
+        city: '',
         pin: ''
       });
       fetchDistributors();
-      
+
       setTimeout(() => {
         setShowAddForm(false);
         setShowEditForm(false);
@@ -459,7 +617,7 @@ const DistributorRegistration: React.FC = () => {
     } catch (error: any) {
       console.error('Form submission error:', error);
       let errorMessage = 'An error occurred. Please try again.';
-      
+
       if (error.response) {
         if (error.response.status === 400) {
           errorMessage = error.response.data.detail || 'Validation error. Please check your input.';
@@ -477,7 +635,7 @@ const DistributorRegistration: React.FC = () => {
       } else {
         errorMessage = formatErrorMessage(error, errorMessage);
       }
-      
+
       showError(errorMessage);
     } finally {
       setIsLoading(false);
@@ -499,7 +657,7 @@ const DistributorRegistration: React.FC = () => {
     } catch (error: any) {
       console.error('Delete error:', error);
       let errorMessage = 'Failed to delete distributor.';
-      
+
       if (error.response) {
         if (error.response.status === 404) {
           errorMessage = 'Distributor not found. It may have been already deleted.';
@@ -513,7 +671,7 @@ const DistributorRegistration: React.FC = () => {
       } else {
         errorMessage = formatErrorMessage(error, errorMessage);
       }
-      
+
       showError(errorMessage);
     }
   };
@@ -533,8 +691,9 @@ const DistributorRegistration: React.FC = () => {
       mobile: '',
       address1: '',
       address2: '',
-      address3: '',
-      address4: '',
+      country: 'India',
+      state: '',
+      city: '',
       pin: ''
     });
     setEditingDistributor(null);
@@ -602,7 +761,7 @@ const DistributorRegistration: React.FC = () => {
               Back to IVD Server
             </button>
           </div>
-          
+
           <div className="text-center lg:text-left">
             <h1 className="text-5xl md:text-6xl font-bold text-white mb-4 bg-gradient-to-r from-cyan-400 via-blue-400 to-purple-400 bg-clip-text text-transparent">
               Distributor Management
@@ -696,33 +855,30 @@ const DistributorRegistration: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleSearchTypeChange('code')}
-                  className={`flex-1 py-3 px-4 rounded-lg font-medium transition duration-200 ${
-                    searchType === 'code'
+                  className={`flex-1 py-3 px-4 rounded-lg font-medium transition duration-200 ${searchType === 'code'
                       ? 'bg-slate-600 text-emerald-400 shadow-sm border border-emerald-500 border-opacity-30'
                       : 'text-slate-300 hover:text-white'
-                  }`}
+                    }`}
                 >
                   Search by Code
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSearchTypeChange('name')}
-                  className={`flex-1 py-3 px-4 rounded-lg font-medium transition duration-200 ${
-                    searchType === 'name'
+                  className={`flex-1 py-3 px-4 rounded-lg font-medium transition duration-200 ${searchType === 'name'
                       ? 'bg-slate-600 text-emerald-400 shadow-sm border border-emerald-500 border-opacity-30'
                       : 'text-slate-300 hover:text-white'
-                  }`}
+                    }`}
                 >
                   Search by Name
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSearchTypeChange('dropdown')}
-                  className={`flex-1 py-3 px-4 rounded-lg font-medium transition duration-200 ${
-                    searchType === 'dropdown'
+                  className={`flex-1 py-3 px-4 rounded-lg font-medium transition duration-200 ${searchType === 'dropdown'
                       ? 'bg-slate-600 text-emerald-400 shadow-sm border border-emerald-500 border-opacity-30'
                       : 'text-slate-300 hover:text-white'
-                  }`}
+                    }`}
                 >
                   Select from List
                 </button>
@@ -731,13 +887,13 @@ const DistributorRegistration: React.FC = () => {
               <form onSubmit={handleSearchSubmit}>
                 <div className="mb-6">
                   <label htmlFor="searchValue" className="block text-sm font-medium text-slate-300 mb-3">
-                    {searchType === 'code' 
-                      ? 'Distributor Code *' 
+                    {searchType === 'code'
+                      ? 'Distributor Code *'
                       : searchType === 'name'
-                      ? 'Distributor Name *'
-                      : 'Select Distributor *'}
+                        ? 'Distributor Name *'
+                        : 'Select Distributor *'}
                   </label>
-                  
+
                   {searchType === 'dropdown' ? (
                     <div className="relative">
                       <input
@@ -756,7 +912,7 @@ const DistributorRegistration: React.FC = () => {
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                         </svg>
                       </div>
-                      
+
                       {showDropdown && filteredDropdownDistributors.length > 0 && (
                         <div className="absolute z-10 w-full mt-1 bg-slate-700 border border-slate-600 rounded-2xl shadow-2xl max-h-60 overflow-y-auto backdrop-blur-sm">
                           {filteredDropdownDistributors.map((distributor) => (
@@ -799,13 +955,13 @@ const DistributorRegistration: React.FC = () => {
                       </div>
                     </div>
                   )}
-                  
+
                   <p className="text-sm text-slate-400 mt-2">
-                    {searchType === 'code' 
+                    {searchType === 'code'
                       ? "Enter the unique distributor code (e.g., D0001, D0002)"
                       : searchType === 'name'
-                      ? "Enter full or partial distributor name (case insensitive)"
-                      : "Select a distributor from the dropdown list"}
+                        ? "Enter full or partial distributor name (case insensitive)"
+                        : "Select a distributor from the dropdown list"}
                   </p>
                 </div>
 
@@ -856,7 +1012,7 @@ const DistributorRegistration: React.FC = () => {
                   </button>
                   <button
                     type="submit"
-                    disabled={isLoading || 
+                    disabled={isLoading ||
                       (searchType === 'code' && !searchValue.trim()) ||
                       (searchType === 'name' && !searchValue.trim()) ||
                       (searchType === 'dropdown' && !selectedDistributor)
@@ -917,9 +1073,8 @@ const DistributorRegistration: React.FC = () => {
                       value={formData.name}
                       onChange={handleInputChange}
                       required
-                      className={`w-full px-4 py-3 bg-slate-700 border-2 rounded-2xl focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition duration-300 text-white placeholder-slate-400 ${
-                        fieldErrors.name ? 'border-red-500' : 'border-slate-600'
-                      }`}
+                      className={`w-full px-4 py-3 bg-slate-700 border-2 rounded-2xl focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition duration-300 text-white placeholder-slate-400 ${fieldErrors.name ? 'border-red-500' : 'border-slate-600'
+                        }`}
                       placeholder="Enter full name"
                     />
                     {fieldErrors.name && (
@@ -943,9 +1098,8 @@ const DistributorRegistration: React.FC = () => {
                       value={formData.email}
                       onChange={handleInputChange}
                       required
-                      className={`w-full px-4 py-3 bg-slate-700 border-2 rounded-2xl focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition duration-300 text-white placeholder-slate-400 ${
-                        fieldErrors.email ? 'border-red-500' : 'border-slate-600'
-                      }`}
+                      className={`w-full px-4 py-3 bg-slate-700 border-2 rounded-2xl focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition duration-300 text-white placeholder-slate-400 ${fieldErrors.email ? 'border-red-500' : 'border-slate-600'
+                        }`}
                       placeholder="Enter email address"
                     />
                     {fieldErrors.email && (
@@ -970,9 +1124,8 @@ const DistributorRegistration: React.FC = () => {
                       onChange={handleInputChange}
                       required
                       maxLength={10}
-                      className={`w-full px-4 py-3 bg-slate-700 border-2 rounded-2xl focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition duration-300 text-white placeholder-slate-400 ${
-                        fieldErrors.mobile ? 'border-red-500' : 'border-slate-600'
-                      }`}
+                      className={`w-full px-4 py-3 bg-slate-700 border-2 rounded-2xl focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition duration-300 text-white placeholder-slate-400 ${fieldErrors.mobile ? 'border-red-500' : 'border-slate-600'
+                        }`}
                       placeholder="Enter 10-digit mobile number"
                     />
                     {fieldErrors.mobile && (
@@ -990,75 +1143,83 @@ const DistributorRegistration: React.FC = () => {
                 </div>
 
                 <div className="space-y-2">
-                  <label htmlFor="address1" className="block text-sm font-medium text-slate-300">
-                    Address Line 1 *
+                  <label className="block text-sm font-medium text-slate-300">
+                    Address Details *
                   </label>
+
+                  {/* Line 1: Street / Shop */}
                   <input
                     type="text"
-                    id="address1"
                     name="address1"
                     value={formData.address1}
                     onChange={handleInputChange}
                     required
-                    className={`w-full px-4 py-3 bg-slate-700 border-2 rounded-2xl focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition duration-300 text-white placeholder-slate-400 ${
-                      fieldErrors.address1 ? 'border-red-500' : 'border-slate-600'
-                    }`}
-                    placeholder="Enter primary address"
+                    className="w-full px-4 py-3 bg-slate-700 border-2 border-slate-600 rounded-t-2xl focus:outline-none focus:ring-2 focus:ring-cyan-500 text-white placeholder-slate-400 mb-1"
+                    placeholder="Shop No / Building Name / Street"
                   />
-                  {fieldErrors.address1 && (
-                    <p className="text-red-400 text-sm mt-1 flex items-center">
-                      <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                      {fieldErrors.address1}
-                    </p>
-                  )}
-                </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                  <div className="space-y-2">
-                    <label htmlFor="address2" className="block text-sm font-medium text-slate-300">
-                      Address Line 2
-                    </label>
-                    <input
-                      type="text"
-                      id="address2"
-                      name="address2"
-                      value={formData.address2}
-                      onChange={handleInputChange}
-                      className="w-full px-4 py-3 bg-slate-700 border-2 border-slate-600 rounded-2xl focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition duration-300 text-white placeholder-slate-400"
-                      placeholder="Street, Area"
-                    />
-                  </div>
+                  {/* Line 2: Area */}
+                  <input
+                    type="text"
+                    name="address2"
+                    value={formData.address2}
+                    onChange={handleInputChange}
+                    className="w-full px-4 py-3 bg-slate-700 border-2 border-slate-600 focus:outline-none focus:ring-2 focus:ring-cyan-500 text-white placeholder-slate-400 mb-2"
+                    placeholder="Area / Landmark (Optional)"
+                  />
 
-                  <div className="space-y-2">
-                    <label htmlFor="address3" className="block text-sm font-medium text-slate-300">
-                      Address Line 3
-                    </label>
-                    <input
-                      type="text"
-                      id="address3"
-                      name="address3"
-                      value={formData.address3}
-                      onChange={handleInputChange}
-                      className="w-full px-4 py-3 bg-slate-700 border-2 border-slate-600 rounded-2xl focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition duration-300 text-white placeholder-slate-400"
-                      placeholder="Landmark"
-                    />
-                  </div>
+                  {/* DROPDOWNS ROW */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
 
-                  <div className="space-y-2">
-                    <label htmlFor="address4" className="block text-sm font-medium text-slate-300">
-                      Address Line 4
-                    </label>
-                    <input
-                      type="text"
-                      id="address4"
-                      name="address4"
-                      value={formData.address4}
-                      onChange={handleInputChange}
-                      className="w-full px-4 py-3 bg-slate-700 border-2 border-slate-600 rounded-2xl focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition duration-300 text-white placeholder-slate-400"
-                      placeholder="City, State"
-                    />
+                    {/* 1. Country (Read Only - Locked to India) */}
+                    <div className="relative">
+                      <input
+                        type="text"
+                        value="India"
+                        readOnly
+                        className="w-full px-4 py-3 bg-slate-800 border-2 border-slate-600 text-slate-400 cursor-not-allowed rounded-bl-2xl md:rounded-bl-none font-medium"
+                      />
+                    </div>
+
+                    {/* 2. State Dropdown */}
+                    <div className="relative">
+                      <select
+                        name="state"
+                        value={formData.state}
+                        onChange={handleStateChange}
+                        required
+                        className="w-full px-4 py-3 bg-slate-700 border-2 border-slate-600 focus:outline-none focus:ring-2 focus:ring-cyan-500 text-white appearance-none cursor-pointer hover:bg-slate-600 transition-colors"
+                      >
+                        <option value="">Select State</option>
+                        {Object.keys(LOCATION_DATA).map(state => (
+                          <option key={state} value={state}>{state}</option>
+                        ))}
+                      </select>
+                      <div className="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none text-slate-400">
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
+                      </div>
+                    </div>
+
+                    {/* 3. City Dropdown */}
+                    <div className="relative">
+                      <select
+                        name="city"
+                        value={formData.city}
+                        onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                        required
+                        disabled={!formData.state} // Disable if no state selected
+                        className={`w-full px-4 py-3 border-2 border-slate-600 rounded-br-2xl focus:outline-none focus:ring-2 focus:ring-cyan-500 text-white appearance-none transition-colors ${!formData.state ? 'bg-slate-800 cursor-not-allowed text-slate-500' : 'bg-slate-700 cursor-pointer hover:bg-slate-600'
+                          }`}
+                      >
+                        <option value="">Select City</option>
+                        {formData.state && LOCATION_DATA[formData.state]?.map(city => (
+                          <option key={city} value={city}>{city}</option>
+                        ))}
+                      </select>
+                      <div className="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none text-slate-400">
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
@@ -1074,9 +1235,8 @@ const DistributorRegistration: React.FC = () => {
                     onChange={handleInputChange}
                     required
                     maxLength={6}
-                    className={`w-full px-4 py-3 bg-slate-700 border-2 rounded-2xl focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition duration-300 text-white placeholder-slate-400 ${
-                      fieldErrors.pin ? 'border-red-500' : 'border-slate-600'
-                    }`}
+                    className={`w-full px-4 py-3 bg-slate-700 border-2 rounded-2xl focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition duration-300 text-white placeholder-slate-400 ${fieldErrors.pin ? 'border-red-500' : 'border-slate-600'
+                      }`}
                     placeholder="Enter 6-digit PIN code"
                   />
                   {fieldErrors.pin && (
@@ -1191,7 +1351,7 @@ const DistributorRegistration: React.FC = () => {
                         {distributor.mobile}
                       </td>
                       <td className="px-6 py-4 text-sm text-slate-300">
-                        <div className="max-w-xs truncate" title={`${distributor.address1}, ${distributor.address2}, ${distributor.address3}, ${distributor.address4} - ${distributor.pin}`}>
+                        <div className="max-w-xs truncate" title={`${distributor.address1}, ${distributor.address2}, ${distributor.state}, ${distributor.city} - ${distributor.pin}`}>
                           {distributor.address1}, {distributor.pin}
                         </div>
                       </td>

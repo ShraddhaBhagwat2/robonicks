@@ -1,4 +1,4 @@
-from fastapi import APIRouter,Depends,HTTPException,status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from database import SessionLocal
 import models
@@ -7,7 +7,8 @@ from utils.Auth import hash_password
 from dependencies import get_current_user_payload
 from dependencies import get_db
 
-router = APIRouter(prefix="/dis",tags=["Distributor"])
+router = APIRouter(prefix="/dis", tags=["Distributor"])
+
 @router.post("/dist")
 def create_distributor(
     distributor: Schemas.DistributorCreate,
@@ -31,12 +32,14 @@ def create_distributor(
         role="distributor",
         name=distributor.name,
         email=distributor.email,
-        
         mobile=distributor.mobile,
+        
+        # --- Updated Address Fields ---
         address1=distributor.address1,
         address2=distributor.address2,
-        address3=distributor.address3,
-        address4=distributor.address4,
+        city=distributor.city,       # <--- NEW
+        state=distributor.state,     # <--- NEW
+        country=distributor.country, # <--- NEW
         pin=distributor.pin
     )
 
@@ -58,7 +61,6 @@ def create_distributor(
         "id": new_entity.id,
         "code": new_distributor.code  # auto-generated D0001, D0002...
     }
-
 
 
 @router.get("/dist/{distributor_code}")
@@ -83,7 +85,7 @@ def get_distributor_by_code(
 
     # Get entity details using the dist_id from Distributor table
     db_distributor = db.query(models.Entity).filter(
-        models.Entity.id == db_distributor_record.dist_id  # Fixed variable name
+        models.Entity.id == db_distributor_record.dist_id
     ).first()
 
     if not db_distributor:
@@ -96,11 +98,13 @@ def get_distributor_by_code(
         "mobile": db_distributor.mobile,
         "address1": db_distributor.address1,
         "address2": db_distributor.address2,
-        "address3": db_distributor.address3,
-        "address4": db_distributor.address4,
+        "city": db_distributor.city,       # <--- NEW
+        "state": db_distributor.state,     # <--- NEW
+        "country": db_distributor.country, # <--- NEW
         "pin": db_distributor.pin,
         "code": distributor_code
     }
+
 
 @router.put("/dist/{distributor_code}")
 def update_distributor(
@@ -125,7 +129,7 @@ def update_distributor(
 
     # Now find the entity using the dist_id from Distributor table
     db_distributor = db.query(models.Entity).filter(
-        models.Entity.id == db_distributor_record.dist_id,  # Fixed variable name
+        models.Entity.id == db_distributor_record.dist_id,
         models.Entity.type == "distributor"
     ).first()
 
@@ -135,12 +139,14 @@ def update_distributor(
     # Update fields
     db_distributor.name = distributor.name
     db_distributor.email = distributor.email
-    
     db_distributor.mobile = distributor.mobile
+    
+    # --- Updated Address Fields ---
     db_distributor.address1 = distributor.address1
     db_distributor.address2 = distributor.address2
-    db_distributor.address3 = distributor.address3
-    db_distributor.address4 = distributor.address4
+    db_distributor.city = distributor.city       # <--- NEW
+    db_distributor.state = distributor.state     # <--- NEW
+    db_distributor.country = distributor.country # <--- NEW
     db_distributor.pin = distributor.pin
     
     db.commit()
@@ -148,9 +154,10 @@ def update_distributor(
 
     return {"message": "Distributor updated", "id": db_distributor.id, "code": distributor_code}
 
+
 @router.delete("/dist/del/{distributor_code}")
 def delete_distributor(
-    distributor_code: str,  # Changed to use code instead of ID
+    distributor_code: str,
     db: Session = Depends(get_db),
     current_user: models.Entity = Depends(get_current_user_payload)
 ):
@@ -184,6 +191,7 @@ def delete_distributor(
 
     return {"message": "Distributor Deleted"}
 
+
 # Add this endpoint to get all distributors for the list
 @router.get("/distributors")
 def get_all_distributors(
@@ -197,6 +205,7 @@ def get_all_distributors(
         )
 
     # Join Distributor and Entity tables to get all distributor data
+    # FIX: Replaced address3/4 with city/state/country
     distributors = db.query(
         models.Distributor.code,
         models.Entity.id,
@@ -205,8 +214,9 @@ def get_all_distributors(
         models.Entity.mobile,
         models.Entity.address1,
         models.Entity.address2,
-        models.Entity.address3,
-        models.Entity.address4,
+        models.Entity.city,      # <--- NEW
+        models.Entity.state,     # <--- NEW
+        models.Entity.country,   # <--- NEW
         models.Entity.pin
     ).join(
         models.Entity, 
@@ -224,12 +234,14 @@ def get_all_distributors(
             "mobile": dist.mobile,
             "address1": dist.address1,
             "address2": dist.address2,
-            "address3": dist.address3,
-            "address4": dist.address4,
+            "city": dist.city,       # <--- NEW
+            "state": dist.state,     # <--- NEW
+            "country": dist.country, # <--- NEW
             "pin": dist.pin
         }
         for dist in distributors
     ]
+
 
 @router.get("/dist/name/{distributor_name}")
 def get_distributor_by_name(
@@ -252,6 +264,7 @@ def get_distributor_by_name(
             detail="Distributor name cannot be empty"
         )
     
+    # FIX: Replaced address3/4 with city/state/country
     distributors = db.query(
         models.Distributor.code,
         models.Entity.id,
@@ -260,8 +273,9 @@ def get_distributor_by_name(
         models.Entity.mobile,
         models.Entity.address1,
         models.Entity.address2,
-        models.Entity.address3,
-        models.Entity.address4,
+        models.Entity.city,      # <--- NEW
+        models.Entity.state,     # <--- NEW
+        models.Entity.country,   # <--- NEW
         models.Entity.pin
     ).join(
         models.Entity,
@@ -286,8 +300,9 @@ def get_distributor_by_name(
             "mobile": dist.mobile,
             "address1": dist.address1,
             "address2": dist.address2,
-            "address3": dist.address3,
-            "address4": dist.address4,
+            "city": dist.city,       # <--- NEW
+            "state": dist.state,     # <--- NEW
+            "country": dist.country, # <--- NEW
             "pin": dist.pin
         }
         for dist in distributors

@@ -393,3 +393,97 @@ def sync_machine_data(
     db.commit()
     
     return {"status": "synced", "received_at": datetime.now()}
+
+@router.post("/load-reagent")
+def load_reagent_pack(
+    payload: Schemas.LoadReagentRequest,
+    db: Session = Depends(get_db)
+):
+    """
+    Called by Machine when loading a reagent.
+    1. Validates Machine & Lab.
+    2. Decodes QR to find Batch.
+    3. Moves Batch Status from DISTRIBUTOR -> LAB (if not already).
+    4. Marks specific Pack as USED.
+    """
+    
+    # 1. Validate Machine & Find Lab
+    machine = db.query(models.MachineRegistry).filter(
+        models.MachineRegistry.machine_code == payload.machine_code
+    ).first()
+    
+    if not machine:
+        raise HTTPException(status_code=404, detail="Machine not registered")
+    
+    # Find the Lab Entity ID based on the lab_name in MachineRegistry
+    # (Assuming Lab Name is unique, or you might want to store lab_id in MachineRegistry later)
+    lab_entity = db.query(models.Entity).filter(
+        models.Entity.name == machine.lab_name, 
+        models.Entity.type == "lab"
+    ).first()
+    
+    if not lab_entity:
+        raise HTTPException(status_code=404, detail=f"Lab '{machine.lab_name}' not found in Entity records")
+
+    # 2. Parse QR Code
+    try:
+        # Expecting QR format like: {"batchId": "BATCH-2026-0001", "packNumber": 1, ...}
+        qr_data = json.loads(payload.qr_payload)
+        batch_business_id = qr_data.get("batchId")
+        pack_number = qr_data.get("packNumber")
+    except:
+        raise HTTPException(status_code=400, detail="Invalid QR Code Format")
+
+    # 3. Find the Batch (StockLabel)
+    batch = db.query(models.StockLabel).filter(
+        models.StockLabel.batch_id == batch_business_id
+    ).first()
+    
+    if not batch:
+        raise HTTPException(status_code=404, detail="Invalid Batch ID")
+
+    # 4. LOGIC: Check Status & Assign to Lab
+    # If currently at Distributor (inactive), move it to Lab
+    if batch.status == "inactive" or batch.status == "AT_DISTRIBUTOR":
+        batch.status = "AT_LAB"
+        
+        # Create Assignment Record
+        assignment = models.BatchAssignment(
+            lab_id=lab_entity.id,
+            batch_id=batch.id,
+            distributor_code=batch.distributor_code,
+            lab_address=lab_entity.address1 or "Registered Address"
+        )
+        db.add(assignment)
+        db.commit()
+    
+    # Optional: Security Check - Ensure this batch belongs to this lab if already active
+    # (Skipped for simplicity, assuming physical possession implies ownership)
+
+    # 5. Mark the specific Pack as USED
+    pack = db.query(models.StockPack).filter(
+        models.StockPack.batch_pk == batch.id,
+        models.StockPack.pack_number == pack_number
+    ).first()
+    
+    if pack:
+        if pack.is_used:
+             # Decide: Allow re-loading? Or Block? 
+             # For now, we allow it but warn, or just pass.
+             pass
+        else:
+            pack.is_used = True
+            pack.used_at = datetime.now()
+            db.add(pack)
+            db.commit()
+    else:
+        raise HTTPException(status_code=404, detail="Pack not found in Batch")
+
+    return {
+        "status": "success",
+        "message": "Reagent Loaded Successfully",
+        "batch_id": batch.batch_id,
+        "pack_number": pack_number,
+        "expiry": "2026-09-20", # You can add expiry to StockLabel model later
+        "current_status": "AT_LAB"
+    }
